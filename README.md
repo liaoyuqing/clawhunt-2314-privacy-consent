@@ -53,7 +53,7 @@ utils/
   restricted-routes.ts     受限模式路由表
   consent-store.ts         同意状态本地存储
   privacy-usage.ts         运行时计数器（受控接口调用次数、同意上报次数）
-  public-content.ts        公开活动数据源（与隐私接口无关，同意前也可加载）
+  public-content.ts        公开活动 / 常见问题的编译期常量与纯函数（不读存储、不碰隐私接口，受限模式照常加载）
   wx-surface.ts            全局 wx → 守卫接口的适配层（仅转发运行环境真实存在的官方方法）
 
 tools/check-real-device-prereq.mjs 真机录屏前置条件自检（输出 docs/checks/real-device-prereq.log）
@@ -129,13 +129,14 @@ npm run e2e:vitest  # 只跑一遍（不写确定性记录）
 | --- | --- | --- |
 | 授权页 | `pages/privacy/consent/index`（真实 `Page()` 配置，执行 `onLoad` / `onShow`） | 页面 `data`（scene / versionUpdate / policy / changeSummary / openType）、`wx.openPrivacyContract`、`wx.reLaunch` |
 | 首页受限四入口 | `pages/index/index`（真实 `goActivityList` / `goFaq` / `goSignup` / `goPublish` / `goScan` / `goProfile`） | 未同意只弹窗且 `navigateTo=0`；同意后 `navigateTo` 到真实路由 |
+| 受限模式公开内容 | `utils/public-content.ts`（真实 `loadPublicActivities` / `getPublicActivities` / `getPublicFaqs`）+ `pages/activity/list/index` + `pages/faq/index` | 活动 3 条 / FAQ 3 条；隐私业务接口 0 次、官方事件 0 次、原生实现 0 次 |
 | 启动与上报 | `services/privacy-service.ts`（真实 `createPrivacyService` / `bootPrivacyService` / `currentAccessMode` / `setPrivacyService`） | `privacyMode=official`、启动决策、`mockState.consents` 里 first_launch 与 version_update 互斥且各恰 1 次 |
 | 受控接口拦截与放行 | `utils/privacy-guard.ts`（真实 `ensureConsent`）+ `pages/activity/publish/index`（真实 `onTrigger`） | 调用前先出官方事件、原生实现 0 次；同意后 1 次；`dispose()` 按拒绝结算、原调用 fail |
 | 视图绑定 | 3 个页面 + `components/privacy-dialog/privacy-dialog` 的真实 WXML | `bindtap` / `bindagreeprivacyauthorization` 等处理函数全部命中页面/组件真实方法；mustache 顶层字段全部命中真实 `data` |
 
-测试里不重写业务逻辑、不另写一套期望值：期望值来自真实模块的返回与真实平台记账。
+测试里不重写业务逻辑、不另写一套期望值：期望值来自真实模块的返回与真实平台记账。E2E 直接加载真实的 `pages/privacy/consent/index`、`pages/index/index`、`pages/activity/list/index`、`pages/faq/index`、`pages/activity/publish/index`、`components/privacy-dialog` 与 `services/privacy-service.ts` / `utils/privacy-guard.ts`，假 `wx` 只提供平台能力（官方事件通道、存储、导航、toast），不实现任何业务分支。
 
-每一步向 `docs/checks/e2e-transcript.log` 追加一行纯文本 `PASS <编号> <状态>`，共 19 行；不含时间戳、随机数、设备信息。`npm run e2e` 会跑两遍并比对 transcript 的 sha256，两次一致时在 `docs/checks/e2e-determinism.log` 写 `identical=true`（当前 `run1 sha256=run2 sha256=6CD24588D5D0A713AE481B2B280E347BC40D17CCDDC8B2016E942E6D75C4582A`、`lines=19`），第一遍的完整输出留在 `docs/checks/e2e.log`。因此审阅者不需要真机即可复算 official 分支的状态迁移，也能核对页面/弹窗/守卫之间的真实接线；真机录屏仍作为真实微信客户端行为的补充证据。
+每一步向 `docs/checks/e2e-transcript.log` 追加一行纯文本 `PASS <编号> <状态>`，共 20 行；不含时间戳、随机数、设备信息。`npm run e2e` 会跑两遍并比对 transcript 的 sha256，两次一致时在 `docs/checks/e2e-determinism.log` 写 `identical=true`（当前 `run1 sha256=run2 sha256=C0CD392DCD310D1EA3B3F720E91ACFDA8CE97A0E3FED0A8D88D8C9736FDB311F`、`lines=20`），第一遍的完整输出留在 `docs/checks/e2e.log`。因此审阅者不需要真机即可复算 official 分支的状态迁移，也能核对页面/弹窗/守卫之间的真实接线；真机录屏仍作为真实微信客户端行为的补充证据。
 
 ## 全局隐私守卫（本单核心机制）
 
@@ -222,12 +223,15 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 | `pages/activity/publish/index` | 需重新授权 | 发布动态需要相册与摄像头 |
 | `pages/scan/index` | 需重新授权 | 扫码签到需要摄像头与位置 |
 
+**「暂不同意」不等于什么都用不了**：受限模式下活动列表与 FAQ 的数据来自 `utils/public-content.ts` 里的编译期常量，`loadPublicActivities()` / `getPublicActivities()` / `getPublicFaqs()` 都是纯函数（只深拷贝本地常量，不读本地存储、不发 `wx.request`、不碰 `chooseMedia` / `getPhoneNumber` / `scanCode` / `getLocation`），所以浏览公开内容时隐私业务接口调用 0 次、官方隐私事件 0 次、原生实现执行 0 次；只有报名 / 发布 / 扫码 / 我的这些需要登录或隐私能力的入口才会重新弹授权窗。该事实由 `tests/e2e/platform-sim.test.ts` 的 AC2-06（真实 `pages/activity/list/index` 与 `pages/faq/index` 的 `data` 各 3 条，且 `countApiCalls` 三个 URL 均为 0、`platform.events` / `platform.natives` 均为空）与 `tests/restricted-flow.test.ts` 覆盖。
+
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（18 个测试文件 / 85 个用例全绿，退出码 0）；
-- `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（19 行 PASS，`npm run e2e` 复算，跑两遍逐字节一致）；
+- `docs/checks/vitest.log`：单元测试实跑输出（19 个测试文件 / 89 个用例全绿，退出码 0）；
+- `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（20 行 PASS，`npm run e2e` 复算，跑两遍逐字节一致）；
 - `docs/checks/e2e-determinism.log` / `docs/checks/e2e.log`：两遍 transcript 的 sha256（`identical=true`）与第一遍完整输出；
-- `tests/e2e/platform-sim.test.ts`：只替换 `wx` 全局，直接加载真实授权页 / 首页 / 发布页 / 弹窗组件 / `services/privacy-service.ts` / `utils/privacy-guard.ts` 的平台级 E2E（5 个用例）；
+- `tests/e2e/platform-sim.test.ts`：只替换 `wx` 全局，直接加载真实授权页 / 首页 / 活动列表页 / FAQ 页 / 发布页 / 弹窗组件 / `services/privacy-service.ts` / `utils/privacy-guard.ts` 的平台级 E2E（6 个用例）；
+- `tests/unload-settlement.test.ts`：卸载结算与同意竞态用例（用户已点同意后上报未决期间卸载 → 官方结算恰一次 agree 不降级；未作答卸载 → 恰一次 disagree、原生 0 次、原调用 fail；官方事件日志白名单脱敏）；
 - `tests/restricted-entry.test.ts`：受限模式下首页四个需授权入口先弹窗不跳转、报名页取手机号失败有可见提示的用例；
 - `tests/restricted-flow.test.ts`：AC2 完整流程的离线用例 6 条（暂不同意 → 受限浏览放行 → 入口弹窗不跳转 → 同意后继续 → 受控接口 0 次/上报恰好 1 次 → 拒绝后可再次触发授权）；
 - `tests/home-blocked.test.ts`：首页安全用例（启动确认前不渲染、未同意时受限且全程不调用隐私接口、公开内容照常加载、已同意恢复 normal）；

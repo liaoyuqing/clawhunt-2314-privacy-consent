@@ -10,6 +10,7 @@ import {
 } from "../../services/privacy-service";
 import type { PrivacyService } from "../../services/privacy-service";
 import { privacyDialogBus } from "../../utils/privacy-dialog-bus";
+import { getPublicActivities, getPublicFaqs, loadPublicActivities } from "../../utils/public-content";
 import { getPrivacyUsage, resetPrivacyUsage } from "../../utils/privacy-usage";
 import {
   instantiatePage,
@@ -44,6 +45,8 @@ let platform: FakePlatform;
 let service: PrivacyService;
 let indexConfig: PageConfig;
 let consentConfig: PageConfig;
+let listConfig: PageConfig;
+let faqConfig: PageConfig;
 let publishConfig: PageConfig;
 let dialogConfig: ComponentConfig;
 
@@ -97,6 +100,10 @@ beforeAll(async () => {
   indexConfig = pages[pages.length - 1];
   await import("../../pages/privacy/consent/index");
   consentConfig = pages[pages.length - 1];
+  await import("../../pages/activity/list/index");
+  listConfig = pages[pages.length - 1];
+  await import("../../pages/faq/index");
+  faqConfig = pages[pages.length - 1];
   await import("../../pages/activity/publish/index");
   publishConfig = pages[pages.length - 1];
   await import("../../components/privacy-dialog/privacy-dialog");
@@ -312,6 +319,36 @@ describe("真实页面与真实服务在假平台上的确定性 E2E", () => {
     expect(service.guard.getNativeResolutions()).toEqual([]);
     expect(getPrivacyUsage().consentPosts).toBe(0);
     pass("AC5-04", "页面卸载按拒绝结算 官方 resolve 恰 1 次 disagree 原生执行=0 原调用=fail 不挂起");
+  });
+
+  it("AC2 受限模式公开内容：真实页面与本地常量提供 3 活动 + 3 FAQ，隐私接口/官方事件/原生执行全为 0", async () => {
+    await bootApp();
+    const consent = newPage(consentConfig);
+    consent.onLoad({ scene: "first_launch" });
+    await flush();
+    consent.onDecline();
+    expect(currentAccessMode(service)).toBe("restricted");
+
+    // 从这一刻起只观察「受限模式浏览公开内容」本身是否触达隐私接口。
+    clearApiCallRecords();
+
+    const activities = await loadPublicActivities();
+    expect(activities).toHaveLength(3);
+    expect(getPublicFaqs()).toHaveLength(3);
+    expect(activities).toEqual(getPublicActivities());
+
+    const list = newPage(listConfig);
+    const faq = newPage(faqConfig);
+    expect((list.data.activities as unknown[]).length).toBe(3);
+    expect((faq.data.faqs as unknown[]).length).toBe(3);
+
+    expect(getPrivacyUsage().consentPosts).toBe(0);
+    expect(countApiCalls(PRIVACY_API.policyCurrent)).toBe(0);
+    expect(countApiCalls(PRIVACY_API.consentStatus)).toBe(0);
+    expect(countApiCalls(PRIVACY_API.consents)).toBe(0);
+    expect(platform.events).toHaveLength(0);
+    expect(platform.natives).toHaveLength(0);
+    pass("AC2-06", "受限模式公开内容 活动=3 FAQ=3 隐私接口=0 官方事件=0 原生执行=0");
   });
 
   it("E2E 视图绑定：真实 WXML 的事件处理函数与数据引用都能在真实页面/组件配置里找到", () => {

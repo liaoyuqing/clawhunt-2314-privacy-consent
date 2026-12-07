@@ -98,6 +98,35 @@ const API_LABELS: Record<GuardedApiName, string> = {
   getLocation: '获取位置信息',
 };
 
+/** 官方事件日志只允许出现的字段：都是基础库给的平台枚举，不含用户标识。 */
+const SAFE_EVENT_FIELDS = ['api', 'trigger', 'scene'] as const;
+/** 单个字段的截断长度。 */
+const SAFE_EVENT_VALUE_MAX = 40;
+/** 整条摘要的截断长度。 */
+const SAFE_EVENT_SUMMARY_MAX = 120;
+
+/**
+ * 官方事件的白名单摘要（日志脱敏用）。
+ *
+ * 官方事件对象由基础库传入、字段随版本变化，可能夹带 openid / userId / 手机号等
+ * 用户标识。日志只取 api / trigger / scene 三个平台枚举字符串，其余字段一律丢弃，
+ * 再截断到 120 字符：既够复核「事件来自哪个接口、什么触发方式」，又不会把用户
+ * 信息写进日志。
+ */
+export function safeEventSummary(event: unknown): string {
+  const source = event && typeof event === 'object' ? (event as Record<string, unknown>) : {};
+  const parts: string[] = [];
+  for (const key of SAFE_EVENT_FIELDS) {
+    const value = source[key];
+    if (typeof value !== 'string' || value.length === 0) continue;
+    parts.push(key + '=' + value.slice(0, SAFE_EVENT_VALUE_MAX));
+  }
+  const summary = parts.length ? parts.join(' ') : '(no safe fields)';
+  return summary.length > SAFE_EVENT_SUMMARY_MAX
+    ? summary.slice(0, SAFE_EVENT_SUMMARY_MAX - 1) + '…'
+    : summary;
+}
+
 /**
  * 隐私守卫工作模式：
  * - official：运行环境提供官方 wx.onNeedPrivacyAuthorization，只注册官方事件监听，
@@ -202,7 +231,8 @@ export class PrivacyGuard {
         // 调用时必须传 { event: 'agree' | 'disagree', buttonId }；本回调不返回
         // 任何 Promise，也没有 reject —— 它不是自造的 Promise 协议。
         this.pendingNativeResolve = resolveToPlatform;
-        this.logger.info('wx.onNeedPrivacyAuthorization 触发：' + JSON.stringify(event));
+        // 日志脱敏：不打印事件原文（可能含 openid / userId / 手机号），只打白名单摘要。
+        this.logger.info('wx.onNeedPrivacyAuthorization 触发：' + safeEventSummary(event));
         // 每次判定都现读同意状态，不跨调用缓存；读取异常按未同意处理（fail-closed）。
         if (this.safeHasValidConsent()) {
           this.resolveNativeAuthorization();
@@ -536,30 +566,44 @@ export class PrivacyGuard {
 
   /**
    * 页面卸载 / 小程序 onHide 时的清理：清掉确认计时器、关闭未结算弹窗，
-   * 并把手里挂起的官方 resolve **按拒绝结算**，然后置空。
+   * 并把手里挂起的官方 resolve 结算掉（置空）。
    *
-   * fail-closed：官方 resolve 一旦挂起，平台要等到它被调用才会结束这次隐私
-   * 接口调用（chooseMedia 等）。若页面临时卸载就只置空、不结算，原调用会
-   * 永远停在 pending —— 既没成功也没失败，守卫反而把调用挂死。所以这里必须
-   * 显式回传 { event: 'disagree' }：用户没有做出同意，就按拒绝结算。
-   * 绝不 resolve agree，也绝不伪造一次用户同意；弹窗侧仍以 cancelled 关闭，
-   * 结论同样只是「没同意」。重复调用幂等（resolve 已置空后不会再结算）。
+   * 分两种情形，**只看用户有没有做出决定**：
+   * - 用户还没作答（agreementReported=false）：按拒绝结算 { event: 'disagree' }。
+   *   官方 resolve 一旦挂起，平台要等到它被调用才会结束这次隐私接口调用
+   *   （chooseMedia 等）；只置空不结算，原调用会永远停在 pending——既没成功
+   *   也没失败。用户没有同意，就按拒绝结算，这是 fail-closed。
+   * - 用户已经点了「同意并继续」（agreementReported=true）：按同意结算。
+   *   reportAgreement 在 await 上报**之前**就已经把用户的同意回传给平台并置空了
+   *   pendingNativeResolve，正常情况下这里根本走不到；真走到了也绝不把已经
+   *   点击的同意降级成 disagree，否则平台会 fail 掉用户明确同意过的调用。
+   * 两种情况都不伪造用户选择：弹窗侧未作答时以 cancelled 关闭、已同意时以 agree
+   * 关闭。重复调用幂等（resolve 已置空后不会再结算）。
    */
   dispose(buttonId = 'page-unload'): void {
     this.clearNativeConfirmTimer();
     if (this.pendingNativeResolve) {
-      const resolve = this.pendingNativeResolve;
-      this.pendingNativeResolve = null;
-      try {
-        resolve({ event: 'disagree', buttonId });
-      } catch (e) {
-        this.logger.warn('页面卸载按拒绝结算异常：' + String(e));
+      if (this.agreementReported) {
+        // 用户已点同意：按同意结算，绝不降级（平台放行以用户点击为准）。
+        this.resolveNativeAuthorization();
+      } else {
+        const resolve = this.pendingNativeResolve;
+        this.pendingNativeResolve = null;
+        try {
+          resolve({ event: 'disagree', buttonId });
+        } catch (e) {
+          this.logger.warn('页面卸载按拒绝结算异常：' + String(e));
+        }
+        this.logger.warn('页面卸载未作答，按拒绝结算（fail-closed）：' + buttonId);
       }
-      this.logger.warn('页面卸载未作答，按拒绝结算（fail-closed）：' + buttonId);
     }
     if (this.dialogPromise) {
       this.dialogSettled = true;
-      this.settleDialog({ agreed: false, buttonId, event: 'cancelled' });
+      this.settleDialog(
+        this.agreementReported
+          ? { agreed: true, buttonId, event: 'agree' }
+          : { agreed: false, buttonId, event: 'cancelled' }
+      );
     }
   }
 
@@ -585,7 +629,14 @@ export class PrivacyGuard {
     if (this.agreementReported) {
       return { ok: this.hasValidConsent(), consentId: 'already-reported' };
     }
+    // 同意闸门：同一轮只允许一个通道完成上报（原生回调或 JS 点击）。
     this.agreementReported = true;
+    // 顺序是有意的（竞态修复）：先拿到「用户点了同意」这个事实，并**立刻**把它回传
+    // 平台（resolveNativeAuthorization 会置空 pendingNativeResolve），再去 await 上报。
+    // 平台放行以用户点击为准，上报只是业务留痕。这样上报进行中页面被卸载时，
+    // dispose() 看到的 pendingNativeResolve 已经是 null，绝不会把用户已点击的同意
+    // 降级成 disagree；上报失败也只记日志、不回滚用户决定。
+    this.resolveNativeAuthorization();
     const effective = this.effectiveScene(scene);
     let result = { ok: false, consentId: '' };
     try {
@@ -596,7 +647,6 @@ export class PrivacyGuard {
     } catch (e) {
       this.logger.warn('上报同意异常：' + String(e));
     }
-    this.resolveNativeAuthorization();
     this.settleDialog({ agreed: true, buttonId, event: 'agree' });
     return result;
   }

@@ -3,8 +3,8 @@
   "checks": [
     {
       "path": "docs/checks/ac-states.log",
-      "bytes": 7648,
-      "lines": 46
+      "bytes": 8163,
+      "lines": 47
     },
     {
       "path": "docs/checks/ac-states.raw.log",
@@ -23,13 +23,13 @@
     },
     {
       "path": "docs/checks/e2e-transcript.log",
-      "bytes": 1913,
-      "lines": 20
+      "bytes": 2010,
+      "lines": 21
     },
     {
       "path": "docs/checks/e2e.log",
-      "bytes": 3562,
-      "lines": 46
+      "bytes": 3860,
+      "lines": 49
     },
     {
       "path": "docs/checks/evidence-run.log",
@@ -48,13 +48,13 @@
     },
     {
       "path": "docs/checks/typecheck.log",
-      "bytes": 136,
-      "lines": 8
+      "bytes": 138,
+      "lines": 9
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 4378,
-      "lines": 61
+      "bytes": 5063,
+      "lines": 73
     }
   ],
   "screenshots": [

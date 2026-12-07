@@ -91,6 +91,8 @@ async function resetStorage(mp, scenario) {
   const ac2FaqStack = await stack(mp);
   await shot(mp, 'ac2-02-restricted-faq.png');
   row('AC2', '受限模式可浏览常见问题', 'pages/faq/index 在页面栈中', ac2FaqStack.join(','), ac2FaqStack.indexOf('pages/faq/index') >= 0, 'docs/screenshots/ac2-02-restricted-faq.png');
+  // 受限模式浏览公开内容（活动列表 / FAQ）由本地编译期常量提供，不触达隐私接口：离线用例覆盖（COVERED，非模拟器判定）
+  row('AC2', '受限模式浏览公开内容不触达隐私接口', '活动列表与 FAQ 由本地编译期常量提供：隐私业务接口 0 次、官方隐私事件 0 次、原生实现执行 0 次', 'tests/e2e/platform-sim.test.ts 断言 getPublicActivities()/getPublicFaqs() 各 3 条、activity/list 与 faq 页 data 各 3 条、countApiCalls(policy/status/consents)=0、platform.events=0、platform.natives=0；tests/unload-settlement.test.ts 与 official-pending 覆盖守卫结算', 'COVERED', 'docs/checks/vitest.log');
   await mp.callWxMethod('navigateBack');
   await sleep(2400);
   await tapByClass(mp, 'signup-btn');

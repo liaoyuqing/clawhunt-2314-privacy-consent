@@ -22,24 +22,27 @@ stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平�
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
-[privacy] wx.onNeedPrivacyAuthorization 触发：{"api":"chooseMedia","trigger":"api","buttonId":""}
+[privacy] wx.onNeedPrivacyAuthorization 触发：api=chooseMedia trigger=api
 
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
-[privacy] wx.onNeedPrivacyAuthorization 触发：{"api":"chooseMedia","trigger":"api","buttonId":""}
+[privacy] wx.onNeedPrivacyAuthorization 触发：api=chooseMedia trigger=api
 
- ✓ tests/e2e/platform-sim.test.ts (5 tests) 64ms
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC2 受限模式公开内容：真实页面与本地常量提供 3 活动 + 3 FAQ，隐私接口/官方事件/原生执行全为 0
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+ ✓ tests/e2e/platform-sim.test.ts (6 tests) 145ms
 
  Test Files  1 passed (1)
-      Tests  5 passed (5)
-   Start at  02:05:23
-   Duration  313ms (tests 55%, transform 21%, import 19%, worker 4%)
+      Tests  6 passed (6)
+   Start at  02:29:45
+   Duration  427ms (tests 71%, transform 14%, import 13%, worker 2%)
 
 stderr | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
 [privacy] 页面卸载未作答，按拒绝结算（fail-closed）：page-unload
 EXIT=0
 
 determinism: 第二遍 与第一遍逐字节一致
-run2 Test Files 1 passed (1) / Tests 5 passed (5) EXIT=0
+run2 Test Files 1 passed (1) / Tests 6 passed (6) EXIT=0

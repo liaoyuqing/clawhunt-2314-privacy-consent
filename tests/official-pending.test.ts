@@ -58,7 +58,7 @@ describe("official 模式：官方事件只挂起，不自动结算；页面卸�
   it("事件到达后时钟推进 10 秒：resolve 一次都没被调用，弹窗仍在等用户选择", () => {
     const { h, clock } = officialHarness();
     wxMock.triggerNeedPrivacyAuthorization();
-    expect(h.bus.getState().visible).toBe(true);
+    expect(h.guard.hasPendingNativeResolve()).toBe(true);
     // 事件到达只挂起 resolve，不注册任何倒计时。
     expect(clock.pending()).toBe(0);
 
@@ -66,6 +66,7 @@ describe("official 模式：官方事件只挂起，不自动结算；页面卸�
 
     expect(wxMock.nativeResolutions).toEqual([]);
     expect(h.bus.getState().visible).toBe(true);
+    expect(h.bus.getState().request?.apiName).toBe("onNeedPrivacyAuthorization");
     expect(getPrivacyUsage().consentPosts).toBe(0);
     expect(h.guard.hasValidConsent()).toBe(false);
   });

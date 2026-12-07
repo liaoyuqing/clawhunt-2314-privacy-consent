@@ -15,5 +15,6 @@ PASS AC5-01 受控接口 chooseMedia 调用前先触发官方事件 api=chooseMe
 PASS AC5-02 同意前 原生实现执行=0 原调用未返回 授权弹窗=1
 PASS AC5-03 同意后 原生执行=1 原调用返回=1 个临时文件 官方事件已 resolve
 PASS AC5-04 页面卸载按拒绝结算 官方 resolve 恰 1 次 disagree 原生执行=0 原调用=fail 不挂起
+PASS AC2-06 受限模式公开内容 活动=3 FAQ=3 隐私接口=0 官方事件=0 原生执行=0
 PASS E2E-01 真实 WXML 事件绑定 18 处全部命中页面/组件真实方法
 PASS E2E-02 真实 WXML 数据引用 24 处全部命中页面/组件真实 data 字段
