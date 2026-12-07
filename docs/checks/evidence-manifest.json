@@ -13,7 +13,7 @@
     },
     {
       "path": "docs/checks/build.log",
-      "bytes": 122,
+      "bytes": 118,
       "lines": 5
     },
     {
@@ -28,18 +28,18 @@
     },
     {
       "path": "docs/checks/screenshots.log",
-      "bytes": 3263,
-      "lines": 30
+      "bytes": 5108,
+      "lines": 39
     },
     {
       "path": "docs/checks/typecheck.log",
-      "bytes": 60,
+      "bytes": 52,
       "lines": 4
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 775,
-      "lines": 24
+      "bytes": 860,
+      "lines": 25
     }
   ],
   "screenshots": [
@@ -122,6 +122,26 @@
       "path": "docs/screenshots/ac5-01-guard-blocks-chooseMedia.png",
       "bytes": 40627,
       "lines": 121
+    },
+    {
+      "path": "docs/screenshots/real-device/ac1-first-launch.mp4",
+      "bytes": 55028,
+      "lines": 214
+    },
+    {
+      "path": "docs/screenshots/real-device/ac2-restricted-reconsent.mp4",
+      "bytes": 3861276,
+      "lines": 13910
+    },
+    {
+      "path": "docs/screenshots/real-device/ac3-consent-report.mp4",
+      "bytes": 530411,
+      "lines": 1747
+    },
+    {
+      "path": "docs/screenshots/real-device/ac5-publish-guard.mp4",
+      "bytes": 713035,
+      "lines": 2381
     }
   ]
 }

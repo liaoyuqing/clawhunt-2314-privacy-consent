@@ -27,3 +27,12 @@
 | docs/screenshots/ac2-05-entry-link-publish.png | AC2 受限模式点「发布动态」弹出自定义授权弹窗，页面仍停留在首页（触发接口 activity_publish） |
 | docs/screenshots/ac2-05-entry-link-scan.png | AC2 受限模式点「扫码签到」弹出自定义授权弹窗，页面仍停留在首页（触发接口 scan_checkin） |
 | docs/screenshots/ac2-05-entry-link-profile.png | AC2 受限模式点「我的」弹出自定义授权弹窗，页面仍停留在首页（触发接口 profile_center） |
+## 真机录屏（vivo V2364A / Android 16 / 微信 8.0.80，1080x2400 逻辑分辨率）
+| 文件 | 时长 | 分辨率 | 字节数 | 覆盖内容 |
+| --- | --- | --- | --- | --- |
+| docs/screenshots/real-device/ac1-first-launch.mp4 | 6.79 秒 | 1080x2400 | 55028 | 冷启动直接落隐私授权页；标题、指引版本 2026.12.01、更新日期 2026-12-01、查看完整指引、同意并继续、暂不同意全部可见，全程未同意 |
+| docs/screenshots/real-device/ac2-restricted-reconsent.mp4 | 28.29 秒 | 720x1600 | 3861276 | 00:09 授权页；00:10 点「暂不同意」按钮进入按下/加载态；00:11 落到受限模式公开活动列表（横幅写明仅可浏览公开活动列表与常见问题、点立即报名会重新弹出授权，3 条虚构活动）；00:15 点首条「立即报名」弹出「需要隐私授权 /「activity_signup:A2」需要你的授权后才能继续」，含变更摘要 3 条、指引版本 2026.12.01、触发接口 activity_signup:A2、暂不同意 / 同意并继续 |
+| docs/screenshots/real-device/ac3-consent-report.mp4 | 12.00 秒 | 720x1600 | 530411 | 授权页（含查看完整指引、指引版本 2026.12.01 更新日期 2026-12-01）→ 点同意并继续 → 首页显示隐私状态 已同意、隐私元数据接口调用次数 4、受控隐私接口调用次数 0、同意上报次数 1 |
+| docs/screenshots/real-device/ac5-publish-guard.mp4 | 16.68 秒 | 720x1600 | 713035 | 首页 → 发布动态页点「选择图片并发布」→ 最近一次结果「原调用已到达原生实现：Error: chooseMedia:fail api scope is not declared in the privacy agreement」，原调用是否已执行 true、原生实现返回 fail、官方事件是否已 resolve false |
+
+说明：真机录屏为手机端屏幕录制，画面含状态栏与小程序胶囊按钮，未剪辑。
