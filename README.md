@@ -21,13 +21,15 @@ api/
 utils/
   privacy-types.ts         领域类型
   privacy-guard.ts         隐私守卫：启动拦截 / 弹窗决策 / 受控接口放行
-  privacy-hook.ts          受控隐私接口的全局改写（保存原生实现 → 换上守卫实现 → 可还原）
+  privacy-hook.ts          受控隐私接口的兜底改写（仅在无官方事件时启用；保存原生实现 → 可还原）
   privacy-startup.ts       启动决策纯函数（need_reconsent 优先）
   privacy-dialog-bus.ts    授权弹窗总线（guard ↔ 弹窗组件）
   restricted-routes.ts     受限模式路由表
   consent-store.ts         同意状态本地存储
   privacy-usage.ts         运行时计数器（受控接口调用次数、同意上报次数）
-  wx-surface.ts            全局 wx → 守卫接口的适配层
+  wx-surface.ts            全局 wx → 守卫接口的适配层（仅转发运行环境真实存在的官方方法）
+
+tools/check-real-device-prereq.mjs 真机录屏前置条件自检（输出 docs/checks/real-device-prereq.log）
 components/privacy-dialog/ 自定义授权弹窗组件（TDesign dialog + 原生 agreePrivacyAuthorization 按钮 + JS 点击路径）
 pages/
   index/                   首页（展示隐私状态与接口调用次数）
@@ -40,13 +42,14 @@ pages/
   faq/                     常见问题（受限模式可浏览）
   profile/                 我的（需授权，可撤回授权）
 services/privacy-service.ts 单例装配（mock / 真实传输层切换点）
-tests/                     vitest 单元测试（含故意易感的反向对照）
+tests/                     vitest 单元测试（含故意易感的反向对照与 safety 加固用例）
 docs/checks/               实跑命令的真实输出日志
 docs/screenshots/          微信开发者工具模拟器截图与录屏
 scripts/
   copy-tdesign.mjs          把 tdesign-miniprogram 拷进 miniprogram_npm
   evidence-manifest.mjs     汇总 docs/checks 与 docs/screenshots 证据清单
   simulator-evidence/       模拟器取证脚本（AC1-AC5 与录屏取帧，生成 ac-states.log）
+docs/real-device-recording-guide.md  真机录屏补录清单（四段视频的操作步骤与字段表）
 ```
 
 ## 运行环境
@@ -76,19 +79,22 @@ npm run verify       # typecheck + test + build + evidence 全量校验
 
 ## 全局隐私守卫（本单核心机制）
 
-守卫不是「要求业务手动包裹每个隐私接口」，而是在小程序启动时**直接改写全局 wx 上的受控接口**：
+守卫按运行环境能力分两种模式，**真机优先官方事件，改写 wx 只是兜底**：
 
-| 受控接口 | 改写方式 | 未同意时 | 已同意时 |
+| 模式 | 触发条件 | 守卫行为 | wx 是否被改写 |
 | --- | --- | --- | --- |
-| `wx.chooseMedia` | 保存原实现 → 换成守卫实现 | 不触达原生实现，改走授权弹窗 | 记一次受控调用后透传原生实现 |
-| `wx.getLocation` | 同上 | 同上 | 同上 |
-| `wx.scanCode` | 同上 | 同上 | 同上 |
-| `wx.getPhoneNumber` | 同上（按钮事件下发凭证时以按钮链路为准） | 同上 | 同上 |
+| `official` | `typeof wx.onNeedPrivacyAuthorization === 'function'`（真机 / 新基础库） | 只注册官方隐私授权事件，事件到来时弹自定义弹窗，同意后 `resolve({ buttonId, event: 'agree' })` 让原调用继续，拒绝则 `resolve({ event: 'disagree' })` 并 toast | **不改写任何 wx 方法**，`wx.chooseMedia` 仍是原函数 |
+| `fallback` | 运行环境没有官方事件（离线 / 旧基础库 / 单元测试） | 兜底改写受控接口：未同意时绝不触达原生实现，改走授权弹窗；同意且再次校验状态后才透传原实现 | 改写 `chooseMedia` / `getLocation` / `scanCode`（`getPhoneNumber` 无同名 wx 方法时记为 absent） |
+| `none` | 既无官方事件，也没有可改写的宿主 | 只保留显式 `runGuarded` 兼容入口 | 不改写 |
 
-- 保存/还原：`utils/privacy-hook.ts` 的 `installPrivacyHooks(host, delegate)` 返回 `{ snapshots, absent, failed }`，
-  每条 snapshot 保存 `original`；`restorePrivacyHooks(host, snapshots)` 把原实现写回。`guard.uninstallHooks()` 即调用它。
-- 运行环境没有同名 `wx` 方法时记为 `absent`（如模拟器的 `getPhoneNumber`），存在但不允许改写时记为 `failed` 并还原。
-- 当前 hook 状态可从 `getApp().globalData.privacyHookStatus()` 读取（`{ hooked, absent, failed, total }`）。
+模式由 `services/privacy-service.ts` 在启动时特性探测后决定，并写入 `guard.hookStatus().mode`，
+页面与证据日志都从 `getApp().globalData.privacyHookStatus()` 读取，读者可据此确认生产环境走的是 `official`。
+
+- 保存/还原（仅 fallback）：`utils/privacy-hook.ts` 的 `installPrivacyHooks(host, delegate)` 返回 `{ snapshots, absent, failed }`，
+  每条 snapshot 保存 `original`；`restorePrivacyHooks(host, snapshots)` 逐个校验 `host[name] === hooked` 后才写回原实现。
+- 幂等：改写后的函数带 `__privacyGuardHooked__` 标记，重复 install 不会二次包装。
+- fail-closed：每次放行判定都现读 `hasValidConsent()`，读取异常一律按「未同意」处理；等待授权期间状态被撤销也不会放行。
+- 兼容入口：`guard.runGuarded(apiName, invoke)` 保留给不方便走全局接口的调用点，但不再是唯一防线。
 - 弹窗同意按钮同时具备两条路径：`open-type="agreePrivacyAuthorization"` 的原生回调 `bindagreeprivacyauthorization`，
   以及 `bindtap` 的 JS 路径。无原生能力的环境（单元测试 / 离线）由 JS 路径完成同意；
   原生能力可用时以原生事件为准，JS 路径只登记等待，不代替用户同意。同一轮授权只上报一次。
@@ -142,10 +148,11 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（10 个测试文件 / 49 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（11 个测试文件 / 55 个用例全绿，退出码 0）；
 - `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
 - `docs/checks/build.log`：TDesign 组件构建实跑输出（`node scripts/copy-tdesign.mjs`，退出码 0）；
 - `docs/checks/ac-states.log`：每条 AC 的状态项、期望值、实测值与判定（纯文本，可直接核对，字段：AC / 状态项 / 期望值 / 实测值 / 判定 / 证据文件）；
+- `docs/checks/real-device-prereq.log`：真机录屏前置条件自检的原始输出（adb / scrcpy / SDK 路径与已连接设备数）；
 - `docs/checks/screenshots.log`：模拟器截图与录屏清单（含文件名与时长）；
 - `docs/checks/evidence-manifest.json`：证据清单（脚本生成）；
 - `docs/screenshots/`：模拟器截图与录屏文件；
@@ -153,7 +160,9 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 录屏说明
 
-本单录屏由 **微信开发者工具模拟器** 录制，**不是真机录屏**（当前环境没有可用的真机与真机调试通道）。
+本单录屏由 **微信开发者工具模拟器** 录制，**不是真机录屏**。
+当前执行环境没有安卓真机调试通道（`adb` / `scrcpy` 均不可用、已连接设备数 0，原始输出见
+`docs/checks/real-device-prereq.log`），真机录像由设备侧按 `docs/real-device-recording-guide.md` 录制后补入。
 模拟器无法直接导出视频文件，因此录屏由模拟器截图序列经 ffmpeg 合成。
 
 | 文件 | 时长 | 覆盖内容 |
@@ -168,4 +177,5 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 - 授权页不展示任何第三方悬浮入口；
 - 同意前不调用 `getPhoneNumber` / `chooseMedia` / `scanCode` / `getLocation`；
 - 受控接口只在守卫放行后调用，并计入运行时计数器；
+- 真机优先官方 `wx.onNeedPrivacyAuthorization` 事件，只有拿不到官方能力时才兜底改写 wx；`app.json` 已开启 `__usePrivacyCheck__`；
 - 仓库内所有活动、企业、联系人数据均为虚构。

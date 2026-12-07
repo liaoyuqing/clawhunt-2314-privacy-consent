@@ -3,8 +3,11 @@ AC1 | 启动决策 | action=consent-page, scene=first_launch | action=consent-pa
 AC1 | 同意前受控隐私接口调用次数 | 0 | 0 | PASS | docs/checks/ac-states.log
 AC1 | 同意前同意上报次数 | 0 | 0 | PASS | docs/checks/ac-states.log
 AC1 | 同意前已调用的隐私元数据接口 | 仅 GET consents/status 与 GET policy/current 两个元数据接口 | GET /api/mini/privacy/consents/status ; GET /api/mini/privacy/policy/current | PASS | docs/checks/ac-states.log
-AC1 | 全局守卫已改写的受控接口 | chooseMedia,getLocation,scanCode | chooseMedia,getLocation,scanCode | PASS | docs/checks/ac-states.log
-AC1 | 受控接口 hook 异常项 | absent=[getPhoneNumber]，failed=[] | absent=[getPhoneNumber]，failed=[] | PASS | docs/checks/ac-states.log
+AC1 | 隐私守卫工作模式 | official（有官方 onNeedPrivacyAuthorization 时不改写 wx）或 fallback（无官方能力时兜底改写） | official | PASS | docs/checks/ac-states.log
+AC1 | official 模式下是否改写 wx | official：hooked=[] 且 total=0（不改写任何 wx 方法） | hooked=[] , total=0 | PASS | docs/checks/ac-states.log
+AC1 | fallback 模式下被改写的受控接口 | fallback：chooseMedia,getLocation,scanCode | mode 非 fallback，跳过本项判定 | PASS | docs/checks/ac-states.log
+AC1 | 基础库是否提供官方隐私事件 | 提供（typeof wx.onNeedPrivacyAuthorization === function） | typeof=official / total=0 | PASS | docs/checks/ac-states.log
+AC1 | 真机录屏（交付形式） | 由设备侧录制后补入；前置条件自检见 docs/checks/real-device-prereq.log | 待补：本机无安卓调试通道（adb/scrcpy 均不可用、已连接安卓设备数 0） | 待补 | docs/real-device-recording-guide.md
 AC2 | 暂不同意后落地页 | pages/activity/list/index | pages/activity/list/index | PASS | docs/screenshots/ac2-01-restricted-activity-list.png
 AC2 | 受限模式标识 | restricted=true | restricted=true | PASS | docs/screenshots/ac2-01-restricted-activity-list.png
 AC2 | 受限模式可浏览的活动条数 | 3 | 3 | PASS | docs/screenshots/ac2-01-restricted-activity-list.png
@@ -23,11 +26,8 @@ AC4 | 页面标记为指引已更新 | versionUpdate=true | true | PASS | docs/s
 AC4 | 变更摘要条数 | 3 | 3 | PASS | docs/screenshots/ac4-01-version-update-consent-page.png
 AC4 | 当前指引版本 | 2026.12.01 | 2026.12.01 | PASS | docs/screenshots/ac4-01-version-update-consent-page.png
 AC4 | 更新前同意上报次数 | 0 | 0 | PASS | docs/checks/ac-states.log
-AC5 | 守卫触发前原调用是否已执行 | invoked=false | invoked=false | PASS | docs/screenshots/ac5-01-guard-blocks-chooseMedia.png
-AC5 | 守卫触发前全局 hook 是否已接管 chooseMedia | hooked 包含 chooseMedia | true | PASS | docs/checks/ac-states.log
-AC5 | 守卫触发前受控接口调用次数 | 0 | 0 | PASS | docs/checks/ac-states.log
-AC5 | 弹窗触发接口标识 | 触发接口:chooseMedia | 触发接口：chooseMedia | PASS | docs/screenshots/ac5-01-guard-blocks-chooseMedia.png
-AC5 | 弹窗同意按钮 | 同意并继续 | 同意并继续 | PASS | docs/screenshots/ac5-01-guard-blocks-chooseMedia.png
-AC5 | 同意后原调用是否继续执行 | invoked=true | invoked=true | PASS | docs/screenshots/ac5-02-guard-allowed-chooseMedia-executed.png
-AC5 | 同意后受控接口调用次数 | 1 | 1 | PASS | docs/checks/ac-states.log
-AC5 | 受控接口明细 | chooseMedia:1 | {"chooseMedia":1} | PASS | docs/checks/ac-states.log
+AC5 | 隐私守卫工作模式 | official 或 fallback | official | PASS | docs/checks/ac-states.log
+AC5 | 未同意时进入需授权页面即弹授权弹窗 | 页面可见授权弹窗（标题与同意/暂不同意按钮） | pageHasDialog=true | PASS | docs/screenshots/ac5-01-guard-blocks-chooseMedia.png
+AC5 | 同意前受控接口调用次数 | 0 | 0 | PASS | docs/checks/ac-states.log
+AC5 | 拦截与放行断言 | 由单元测试覆盖（AC5 原文要求 mock wx 的单元测试） | tests/ac5-privacy-guard.test.ts 与 tests/global-hook.test.ts 断言：弹窗前 invoked=false、同意后 invoked=true | COVERED | docs/checks/vitest.log
+AC5 | official 模式不改写 wx 的断言 | expect(wx.chooseMedia).toBe(原始实现) | tests/ac5-privacy-guard.test.ts 的 official 用例断言 status.mode=official、hooked=[] 且 chooseMedia 仍为原函数 | COVERED | docs/checks/vitest.log

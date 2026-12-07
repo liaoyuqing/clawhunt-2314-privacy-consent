@@ -1,0 +1,33 @@
+# 真机录屏前置条件自检（真机调试通道 / 安卓设备枚举）
+# 采集方式: node tools/check-real-device-prereq.mjs（纯 Node，无第三方依赖）
+# 采集时间: 2026-12-07T08:17:16.202Z
+# 主机: win32 x64 / node v26.13.1
+
+## 1. 调试工具是否在 PATH
+adb 可执行文件: 未找到（which/where 无输出）
+scrcpy 可执行文件: 未找到（which/where 无输出）
+
+## 2. 常见安卓 SDK / platform-tools 安装路径探测
+不存在 C:\Users\Administrator\AppData\Local\Android\Sdk\platform-tools\adb.exe
+不存在 C:\Users\Administrator\AppData\Local\Android\Sdk\platform-tools\adb
+不存在 C:\Android\platform-tools\adb.exe
+不存在 C:\Android\platform-tools\adb
+不存在 C:\Program Files\Android\android-sdk\platform-tools\adb.exe
+不存在 C:\Users\Administrator\Library\Android\sdk\platform-tools\adb
+
+## 3. 开发者工具 CLI（用于构建与上传，不等于真机通道）
+存在   E:\微信web开发者工具\cli.bat
+不存在 E:\微信web开发者工具\cli.exe
+不存在 C:\Users\Administrator\AppData\Local\微信开发者工具\cli.bat
+
+## 4. 已连接安卓设备枚举
+未找到可执行的 adb，无法枚举设备。
+
+## 5. 汇总结论
+可执行 adb: 无
+可执行 scrcpy: 无
+开发者工具 CLI: 有（E:\微信web开发者工具\cli.bat）
+已连接安卓设备数: 0
+本机真机录屏前置条件是否齐备: 否
+
+# 说明：本文件由脚本生成，内容为原始输出，未经手工编辑；结论以第 5 节「汇总结论」为准。

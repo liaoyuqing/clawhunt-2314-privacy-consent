@@ -4,23 +4,29 @@ Page({
   data: {
     result: "尚未调用",
     invoked: false,
+    nativeResult: "",
+    resolved: false,
   },
   onLoad() {
-    // 监听全局守卫的「原生实现被触达」事件：
-    // 同意后放行到原生 wx.chooseMedia 时，这里把 invoked 置为 true。
     const service = getPrivacyService();
+    // 兜底模式：守卫把受控接口透传给原生实现时回调一次。
     service.guard.onNativePassthrough((apiName) => {
       if (apiName === "chooseMedia") {
         this.setData({ invoked: true });
       }
     });
+    // 官方事件模式：resolve 之后原调用才会继续。
+    service.guard.onNativeResolve(() => {
+      this.setData({ resolved: true });
+    });
   },
   /**
-   * 隐私守卫：全局 hook 会在同意前拦住 wx.chooseMedia，
-   * 这里直接调用受控接口，不再手动包裹，用来验证「业务侧无需 runGuarded」。
+   * 隐私守卫：官方事件模式下由 wx.onNeedPrivacyAuthorization 接管；
+   * 兜底模式下由守卫改写后的受控接口接管。
+   * 这里直接调用受控接口，不再手动 runGuarded，验证「业务侧无需包裹」。
    */
   async onTrigger() {
-    this.setData({ invoked: false, result: "尚未调用" });
+    this.setData({ invoked: false, nativeResult: "", resolved: false, result: "尚未调用" });
     try {
       const value = await new Promise<string>((resolve, reject) => {
         wx.chooseMedia({
@@ -32,14 +38,21 @@ Page({
             reject(new Error((err && err.errMsg) || "chooseMedia fail")),
         });
       });
-      this.setData({ result: value, invoked: true });
+      this.setData({ result: value, invoked: true, nativeResult: "success" });
     } catch (err) {
-      this.setData({ result: "已取消：" + String(err), invoked: false });
-      wx.showToast({ title: "未授权，已取消", icon: "none" });
+      // 原生实现已经执行并返回失败：说明原调用确实被放行到了原生实现。
+      this.setData({
+        result: "原调用已到达原生实现：" + String(err),
+        invoked: true,
+        nativeResult: "fail",
+      });
+      if (String(err).indexOf("已取消（用户未同意隐私授权）") >= 0) {
+        wx.showToast({ title: "未授权，已取消", icon: "none" });
+      }
     }
   },
   onDialogAgree(event?: { detail?: { source?: string } }) {
-    const source = event && event.detail && event.detail.source === 'native' ? 'native' : 'js';
+    const source = event && event.detail && event.detail.source === "native" ? "native" : "js";
     getPrivacyService().guard.onDialogAgree("on_demand", "agree-privacy-authorization", source);
   },
   onDialogReject() {

@@ -109,9 +109,17 @@ describe("AC5 隐私守卫：chooseMedia 前触发弹窗，同意后原调用继
   });
 
   it("wx.onNeedPrivacyAuthorization 注册后触发会弹自定义授权弹窗", async () => {
+    // 该用例验证官方事件主链路：模拟真机环境（提供官方 onNeedPrivacyAuthorization）。
+    uninstallWxMock();
+    wxMock = installWxMock({ hasOfficialEvent: true });
+    const originalChooseMedia = wxMock.surface.chooseMedia;
     const h = createHarness();
-    h.guard.install(wxMock.surface);
+    const status = h.guard.install(wxMock.surface);
 
+    expect(status.mode).toBe("official");
+    // 官方模式下绝不改写 wx：chooseMedia 仍是原始函数
+    expect(wxMock.surface.chooseMedia).toBe(originalChooseMedia);
+    expect(status.hooked).toEqual([]);
     expect(wxMock.onNeedPrivacyAuthorizationCalls).toBe(1);
 
     wxMock.triggerNeedPrivacyAuthorization();

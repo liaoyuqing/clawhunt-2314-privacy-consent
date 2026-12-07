@@ -3,95 +3,100 @@
   "checks": [
     {
       "path": "docs/checks/ac-states.log",
-      "bytes": 4906,
-      "lines": 38
+      "bytes": 6088,
+      "lines": 40
     },
     {
       "path": "docs/checks/ac-states.raw.log",
-      "bytes": 4455,
+      "bytes": 5072,
       "lines": 34
     },
     {
       "path": "docs/checks/build.log",
-      "bytes": 204,
-      "lines": 7
+      "bytes": 122,
+      "lines": 5
+    },
+    {
+      "path": "docs/checks/evidence-run.log",
+      "bytes": 5575,
+      "lines": 46
+    },
+    {
+      "path": "docs/checks/real-device-prereq.log",
+      "bytes": 1509,
+      "lines": 34
     },
     {
       "path": "docs/checks/screenshots.log",
-      "bytes": 2224,
+      "bytes": 2408,
       "lines": 25
     },
     {
       "path": "docs/checks/typecheck.log",
-      "bytes": 233,
-      "lines": 8
+      "bytes": 60,
+      "lines": 4
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 853,
+      "bytes": 775,
       "lines": 24
     }
   ],
   "screenshots": [
     {
       "path": "docs/screenshots/ac1-01-first-launch-consent-page.png",
-      "bytes": 55377,
-      "lines": 194
+      "bytes": 85779,
+      "lines": 278
     },
     {
       "path": "docs/screenshots/ac1-02-first-launch-consent-page.png",
-      "bytes": 55377,
-      "lines": 194
+      "bytes": 85779,
+      "lines": 278
     },
     {
       "path": "docs/screenshots/ac1-first-launch-consent-page.mp4",
-      "bytes": 53511,
-      "lines": 211
+      "bytes": 257580,
+      "lines": 698
     },
     {
       "path": "docs/screenshots/ac2-01-restricted-activity-list.png",
-      "bytes": 43854,
-      "lines": 176
+      "bytes": 68664,
+      "lines": 230
     },
     {
       "path": "docs/screenshots/ac2-02-restricted-faq.png",
-      "bytes": 41025,
-      "lines": 142
+      "bytes": 62354,
+      "lines": 208
     },
     {
       "path": "docs/screenshots/ac2-03-reconsent-dialog-on-signup.png",
-      "bytes": 56085,
-      "lines": 163
+      "bytes": 91131,
+      "lines": 304
     },
     {
       "path": "docs/screenshots/ac2-restricted-mode-reconsent.mp4",
-      "bytes": 128281,
-      "lines": 495
+      "bytes": 684780,
+      "lines": 2737
     },
     {
       "path": "docs/screenshots/ac3-01-consent-page-before-agree.png",
-      "bytes": 55377,
-      "lines": 194
+      "bytes": 85773,
+      "lines": 256
     },
     {
       "path": "docs/screenshots/ac3-02-after-agree-home.png",
-      "bytes": 37019,
-      "lines": 108
+      "bytes": 62182,
+      "lines": 183
     },
     {
       "path": "docs/screenshots/ac4-01-version-update-consent-page.png",
-      "bytes": 70635,
-      "lines": 261
+      "bytes": 108329,
+      "lines": 311
     },
     {
       "path": "docs/screenshots/ac5-01-guard-blocks-chooseMedia.png",
-      "bytes": 49776,
-      "lines": 148
-    },
-    {
-      "path": "docs/screenshots/ac5-02-guard-allowed-chooseMedia-executed.png",
-      "bytes": 22660,
-      "lines": 53
+      "bytes": 40627,
+      "lines": 121
     }
   ]
 }

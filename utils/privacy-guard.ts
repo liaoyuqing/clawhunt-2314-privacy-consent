@@ -38,7 +38,8 @@ const silentLogger: GuardLogger = {
 /** 供测试注入的 wx 表面，避免单元测试依赖真实小程序运行时。 */
 export interface WxPrivacySurface {
   getPrivacySetting(opts: { success: (res: PrivacySetting) => void; fail?: (err: unknown) => void }): void;
-  onNeedPrivacyAuthorization(cb: (resolve: (arg: { event: string; buttonId: string }) => void, event: unknown) => void): void;
+  /** 官方隐私授权事件：真机 / 新基础库才有；离线或旧基础库可能缺席，故为可选。 */
+  onNeedPrivacyAuthorization?(cb: (resolve: (arg: { event: string; buttonId: string }) => void, event: unknown) => void): void;
   offNeedPrivacyAuthorization?(cb: unknown): void;
   showToast(opts: { title: string; icon?: string; duration?: number }): void;
   openPrivacyContract(opts?: { success?: (res: unknown) => void; fail?: (err: unknown) => void }): void;
@@ -74,8 +75,18 @@ const API_LABELS: Record<GuardedApiName, string> = {
   getLocation: '获取位置信息',
 };
 
-/** 受控接口 hook 状态：记录哪些接口已被全局改写。 */
+/**
+ * 隐私守卫工作模式：
+ * - official：运行环境提供官方 wx.onNeedPrivacyAuthorization，只注册官方事件，绝不改写任何 wx 方法（真机 / 新基础库）；
+ * - fallback：没有官方事件能力（mock / 离线 / 旧基础库），才兜底改写受控接口；
+ * - none：既没有官方事件，也没有可兜底改写的接口。
+ */
+export type HookMode = 'official' | 'fallback' | 'none';
+
+/** 受控接口 hook 状态：记录当前工作模式与改写情况。 */
 export interface HookStatus {
+  /** 当前工作模式：official 官方事件优先 / fallback 兜底改写 / none */
+  mode: HookMode;
   /** 已改写并生效的受控接口 */
   hooked: GuardedApiName[];
   /** 当前运行环境没有该 wx 方法（无需改写） */
@@ -108,12 +119,18 @@ export class PrivacyGuard {
   private hookSnapshots: HookedApiSnapshot[] = [];
   private hookFailures: GuardedApiName[] = [];
   private hookAbsent: GuardedApiName[] = [];
+  /** 当前工作模式：official 官方事件优先 / fallback 兜底改写 / none */
+  private hookMode: HookMode = 'none';
   /** 同一轮授权里同意只上报一次：JS 路径与原生事件路径共用这个闸门。 */
   private agreementReported = false;
   /** 当前弹窗是否已经结算（同意或拒绝各一次）。 */
   private dialogSettled = false;
   /** 原生实现真正被触达时的通知（页面用它显示「原调用已执行」）。 */
   private passthroughListeners: Array<(apiName: GuardedApiName) => void> = [];
+  /** 官方事件 resolve 的记录：每次放行原调用都会追加一条。 */
+  private nativeResolutions: Array<{ event: string; buttonId: string }> = [];
+  /** 官方事件 resolve 时的通知（页面用它显示「原调用已放行」）。 */
+  private nativeResolveListeners: Array<(arg: { event: string; buttonId: string }) => void> = [];
   /** 该运行环境是否支持原生 agreePrivacyAuthorization 能力 */
   private nativeAgreeSupported = false;
   /** 真机上等待原生确认的定时器 */
@@ -128,21 +145,24 @@ export class PrivacyGuard {
   }
 
   /**
-   * 注册 wx.onNeedPrivacyAuthorization 并全局改写受控隐私接口。
-   * host 传全局 wx 对象时，chooseMedia / getPhoneNumber / scanCode / getLocation
-   * 会被直接改写：未同意就不会触达原生实现。
+   * 按运行环境能力装配守卫：有官方 wx.onNeedPrivacyAuthorization 时只注册官方事件，
+   * 不改写任何 wx 方法（mode=official）；没有官方能力时才用 host 兜底改写受控接口
+   * （mode=fallback）；两者都不具备时 mode=none，仅保留显式 runGuarded。
    */
-  install(wxApi: WxPrivacySurface, host?: ControlledApiHost): void {
+  install(wxApi: WxPrivacySurface, host?: ControlledApiHost): HookStatus {
     this.wxApi = wxApi;
     this.nativeAgreeSupported = typeof wxApi.canIUse === 'function'
       ? !!wxApi.canIUse('button.open-type.agreePrivacyAuthorization')
       : false;
-    if (!this.installed) {
+    // 特性探测：运行环境是否真的提供官方 wx.onNeedPrivacyAuthorization（可调用即视为官方能力）。
+    const hasOfficial = typeof wxApi.onNeedPrivacyAuthorization === 'function';
+    if (hasOfficial && !this.installed) {
       this.installed = true;
       this.nativeHandler = (resolve, event) => {
         this.pendingNativeResolve = resolve;
         this.logger.info('wx.onNeedPrivacyAuthorization 触发：' + JSON.stringify(event));
-        if (this.hasValidConsent()) {
+        // 每次判定都现读同意状态，不跨调用缓存；读取异常按未同意处理（fail-closed）。
+        if (this.safeHasValidConsent()) {
           this.resolveNativeAuthorization();
           return;
         }
@@ -157,11 +177,21 @@ export class PrivacyGuard {
           });
         }
       };
-      wxApi.onNeedPrivacyAuthorization(this.nativeHandler);
+      if (typeof wxApi.onNeedPrivacyAuthorization === 'function') {
+        wxApi.onNeedPrivacyAuthorization(this.nativeHandler);
+      }
     }
-    if (host) {
+    if (hasOfficial) {
+      // 真机 / 新基础库：官方事件为主链路，绝不安装任何 wx 钩子。
+      this.hookMode = 'official';
+    } else if (host) {
+      // mock / 离线 / 旧基础库：没有官方能力，才兜底改写受控接口。
       this.installHooks(host);
+      this.hookMode = this.hookSnapshots.length ? 'fallback' : 'none';
+    } else {
+      this.hookMode = 'none';
     }
+    return this.hookStatus();
   }
 
   /**
@@ -169,11 +199,13 @@ export class PrivacyGuard {
    * 返回被成功改写的接口清单；uninstallHooks 会把原实现原样还原。
    */
   installHooks(host: ControlledApiHost): HookedApiSnapshot[] {
-    if (this.hookHost === host) return this.hookSnapshots;
-    this.uninstallHooks();
+    // 幂等：同一宿主重复 install 不重复包装。
+    if (this.hookHost === host && this.hookSnapshots.length) return this.hookSnapshots;
+    if (this.hookHost && this.hookHost !== host) this.uninstallHooks();
     this.hookHost = host;
     const result = installPrivacyHooks(host, {
-      hasValidConsent: () => this.hasValidConsent(),
+      // fail-closed：同意状态读取异常一律按「未同意」处理。
+      hasValidConsent: () => this.safeHasValidConsent(),
       requestConsent: (apiName) => this.ensureConsent(apiName, 'on_demand'),
       onAllowed: (apiName) => {
         recordGuardedCall(apiName);
@@ -207,11 +239,13 @@ export class PrivacyGuard {
     this.hookFailures = [];
     this.hookAbsent = [];
     this.hookHost = null;
+    if (this.hookMode === 'fallback') this.hookMode = 'none';
   }
 
   /** hook 状态：哪些受控接口已被全局接管。 */
   hookStatus(): HookStatus {
     return {
+      mode: this.hookMode,
       hooked: this.hookSnapshots.map((s) => s.name),
       absent: this.hookAbsent.slice(),
       failed: this.hookFailures.slice(),
@@ -271,6 +305,19 @@ export class PrivacyGuard {
       return false;
     }
     return true;
+  }
+
+  /**
+   * fail-closed 版本：读取同意状态时任何异常都按「未同意」处理。
+   * 守卫的每个放行判定都走这里，避免状态读取异常被当成「已同意」。
+   */
+  safeHasValidConsent(): boolean {
+    try {
+      return this.hasValidConsent();
+    } catch (e) {
+      this.logger.warn('读取同意状态异常，按未同意处理：' + String(e));
+      return false;
+    }
   }
 
   getConsentVersion(): string | null {
@@ -353,7 +400,8 @@ export class PrivacyGuard {
 
   /** 页面进入前判断：受限模式下需要重新授权的入口用它来决定是否弹窗。 */
   async ensureConsent(apiName: string, scene: ConsentScene): Promise<boolean> {
-    if (this.hasValidConsent()) return true;
+    // fail-closed：同意状态读取异常时不得视为已同意。
+    if (this.safeHasValidConsent()) return true;
     const effective = this.effectiveScene(scene);
     const decision = await this.presentDialog({
       apiName,
@@ -481,7 +529,31 @@ export class PrivacyGuard {
   private resolveNativeAuthorization(): void {
     const resolve = this.pendingNativeResolve;
     this.pendingNativeResolve = null;
-    if (resolve) resolve({ event: 'agree', buttonId: 'agree-privacy-authorization' });
+    const arg = { event: 'agree', buttonId: 'agree-privacy-authorization' };
+    this.nativeResolutions.push(arg);
+    if (resolve) resolve(arg);
+    this.nativeResolveListeners.slice().forEach((l) => {
+      try {
+        l(arg);
+      } catch (e) {
+        /* 监听器异常不影响放行 */
+      }
+    });
+  }
+
+  /**
+   * 订阅官方事件的 resolve 通知：官方事件模式下，resolve 之后原调用才会继续。
+   */
+  onNativeResolve(listener: (arg: { event: string; buttonId: string }) => void): () => void {
+    this.nativeResolveListeners.push(listener);
+    return () => {
+      this.nativeResolveListeners = this.nativeResolveListeners.filter((l) => l !== listener);
+    };
+  }
+
+  /** 官方事件的 resolve 记录（用于取证断言「原调用已被放行」）。 */
+  getNativeResolutions(): Array<{ event: string; buttonId: string }> {
+    return this.nativeResolutions.slice();
   }
 
   /** 打开微信隐私协议页（wx.openPrivacyContract）。 */

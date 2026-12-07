@@ -22,8 +22,9 @@ export interface ControlledApiOptions {
 
 export interface WxSurface {
   getPrivacySetting(opts: { success: (res: PrivacySetting) => void; fail?: (err: unknown) => void }): void;
-  onNeedPrivacyAuthorization(cb: NeedHandler): void;
-  offNeedPrivacyAuthorization(cb: unknown): void;
+  /** 官方隐私授权事件：运行环境（真机 / 新基础库）才有；离线 mock 默认没有 */
+  onNeedPrivacyAuthorization?(cb: NeedHandler): void;
+  offNeedPrivacyAuthorization?(cb: unknown): void;
   openPrivacyContract(opts?: { success?: (res: unknown) => void; fail?: (err: unknown) => void }): void;
   showToast(opts: ToastCall): void;
   canIUse(schema: string): boolean;
@@ -72,6 +73,12 @@ export function installWxMock(options?: {
   needPrivacyAuthorization?: boolean;
   /** 是否模拟支持原生 agreePrivacyAuthorization 按钮能力，默认 false（离线环境） */
   nativeAgreeSupported?: boolean;
+  /**
+   * 是否模拟运行环境提供官方 wx.onNeedPrivacyAuthorization。
+   * 默认 false：模拟离线 / 旧基础库环境，守卫会走兜底改写分支。
+   * 设为 true 可模拟真机（official 模式，守卫只注册官方事件、不改写任何 wx 方法）。
+   */
+  hasOfficialEvent?: boolean;
 }): WxMock {
   const g = globalThis as never as Record<string, unknown>;
   const handlers: NeedHandler[] = [];
@@ -102,6 +109,8 @@ export function installWxMock(options?: {
     natives[name] = defaultNative(name);
   }
 
+  const hasOfficialEvent = options ? !!options.hasOfficialEvent : false;
+
   const surface: WxSurface = {
     getPrivacySetting(opts) {
       opts.success({
@@ -109,14 +118,18 @@ export function installWxMock(options?: {
         needPrivacyAuthorization: state.privacySetting.needPrivacyAuthorization,
       });
     },
-    onNeedPrivacyAuthorization(cb: NeedHandler) {
-      state.onNeedPrivacyAuthorizationCalls++;
-      handlers.push(cb);
-    },
-    offNeedPrivacyAuthorization(cb: unknown) {
-      const idx = handlers.indexOf(cb as NeedHandler);
-      if (idx >= 0) handlers.splice(idx, 1);
-    },
+    ...(hasOfficialEvent
+      ? {
+          onNeedPrivacyAuthorization(cb: NeedHandler) {
+            state.onNeedPrivacyAuthorizationCalls++;
+            handlers.push(cb);
+          },
+          offNeedPrivacyAuthorization(cb: unknown) {
+            const idx = handlers.indexOf(cb as NeedHandler);
+            if (idx >= 0) handlers.splice(idx, 1);
+          },
+        }
+      : {}),
     openPrivacyContract(opts) {
       state.openPrivacyContractCalls++;
       if (opts && opts.success) opts.success({});

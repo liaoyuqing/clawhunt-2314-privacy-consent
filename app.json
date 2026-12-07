@@ -16,6 +16,7 @@
     "navigationBarTextStyle": "white",
     "backgroundColor": "#f5f6f8"
   },
+  "__usePrivacyCheck__": true,
   "requiredPrivateInfos": [
     "getLocation",
     "chooseLocation"

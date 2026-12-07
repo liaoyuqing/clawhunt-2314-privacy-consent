@@ -10,6 +10,8 @@ export interface PrivacyService {
   guard: PrivacyGuard;
   mockState: MockPrivacyState;
   logger: GuardLogger;
+  /** 本轮 install 的工作模式：official 官方事件优先 / fallback 兜底改写 / none */
+  privacyMode: 'official' | 'fallback' | 'none';
   /** 启动拦截结论（boot 之后可读） */
   decision: StartupDecision | null;
   /** 启动拦截 promise：首页渲染前用它等待结论 */
@@ -38,6 +40,7 @@ export function createPrivacyService(scenario?: MockScenario): PrivacyService {
     guard: new PrivacyGuard({ api, store: createWxStore(), logger: consoleLogger, dialogBus: privacyDialogBus }),
     mockState,
     logger: consoleLogger,
+    privacyMode: 'none',
     decision: null,
     bootPromise: Promise.resolve(null),
   };
@@ -50,8 +53,12 @@ export function createPrivacyService(scenario?: MockScenario): PrivacyService {
  */
 export function bootPrivacyService(service: PrivacyService): Promise<StartupDecision | null> {
   const surface = wxSurface();
-  // 全局改写受控隐私接口：未同意时这些接口不会触达原生实现。
-  service.guard.install(surface, wxHookHost());
+  // 特性探测：运行环境是否提供官方 wx.onNeedPrivacyAuthorization。
+  // 官方能力强（真机 / 新基础库）→ 只注册官方事件，绝不改写 wx；
+  // 只有拿不到官方能力（mock / 离线 / 旧基础库）才兜底改写受控接口。
+  const hasOfficialPrivacyEvent = typeof surface.onNeedPrivacyAuthorization === 'function';
+  const status = service.guard.install(surface, hasOfficialPrivacyEvent ? undefined : wxHookHost());
+  service.privacyMode = status.mode;
   service.bootPromise = service.guard
     .boot(surface)
     .then((decision) => {

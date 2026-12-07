@@ -5,6 +5,8 @@
     <button class="btn-primary" bindtap="onTrigger">选择图片并发布</button>
     <view class="status">最近一次结果：{{result}}</view>
     <view class="status">原调用是否已执行：{{invoked}}</view>
+    <view class="status">原生实现返回：{{nativeResult}}</view>
+    <view class="status">官方事件是否已 resolve：{{resolved}}</view>
   </view>
   <privacy-dialog scene="on_demand" bind:agree="onDialogAgree" bind:reject="onDialogReject" />
 </view>
