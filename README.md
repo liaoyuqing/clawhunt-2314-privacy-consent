@@ -164,7 +164,8 @@ npm run e2e:vitest  # 只跑一遍（不写确定性记录）
 - 页面卸载清理（fail-closed）：`guard.dispose(buttonId = 'page-unload')` 在页面 `onUnload` / 小程序 `onHide` 时调用，
   清掉确认计时器、关闭未结算弹窗；如果手里还挂着一个官方 `resolve`，就**按拒绝结算**——
   `resolve({ event: 'disagree', buttonId })`（用 `try/catch` 包住，抛错只记日志）之后再置空，
-  日志固定写成「页面卸载未作答，按拒绝结算（fail-closed）：<buttonId>」。
+  日志固定写成「页面卸载未作答，按拒绝结算（fail-closed）：<safeId(buttonId)>」；动态标识只保留
+  `[A-Za-z0-9_.:-]` 且长度 ≤64，路径穿越、换行或超长值一律记为 `unknown`，不把原始内部标识写进日志。
   这样原来的受控接口调用会立刻收到 `fail`（例如 `chooseMedia:fail privacy authorization denied`），不会永远挂起。
   但它**绝不**替用户 `agree`：弹窗侧只以 `cancelled` 关闭，不伪造用户同意；重复调用幂等，第二次不会重复结算。
   除此之外，只有用户真点「暂不同意」或撤销同意，才由 `rejectNativeAuthorization` 结束等待。
@@ -230,18 +231,18 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 **「暂不同意」不等于什么都用不了**：受限模式下活动列表与 FAQ 的数据来自 `utils/public-content.ts` 里的编译期常量，`loadPublicActivities()` / `getPublicActivities()` / `getPublicFaqs()` 都是纯函数（只深拷贝本地常量，不读本地存储、不发 `wx.request`、不碰 `chooseMedia` / `getPhoneNumber` / `scanCode` / `getLocation`），所以浏览公开内容时隐私业务接口调用 0 次、官方隐私事件 0 次、原生实现执行 0 次；只有报名 / 发布 / 扫码 / 我的这些需要登录或隐私能力的入口才会重新弹授权窗。该事实由 `tests/e2e/platform-sim.test.ts` 的 AC2-06（真实 `pages/activity/list/index` 与 `pages/faq/index` 的 `data` 各 3 条，且 `countApiCalls` 三个 URL 均为 0、`platform.events` / `platform.natives` 均为空）与 `tests/restricted-flow.test.ts` 覆盖。
 
-**公开内容不会被页面改坏（深拷贝 + 冻结常量）**：`getPublicActivities()` / `getPublicFaqs()` / `loadPublicActivities()` 返回的是 `deepClone` 的**深拷贝**——数组、每个元素、元素里的 `meta.tags` 都是新建对象，与内存常量、与其它调用之间没有任何共享引用；而 `PUBLIC_ACTIVITIES` / `PUBLIC_FAQS` 由 `deepFreeze` **逐层冻结**（数组本身、每个元素、嵌套对象与嵌套数组全部 `Object.freeze`）。所以页面 / UI 改自己手里的副本不会污染常量、也不影响下一次读取；任何直接写常量的代码在严格模式下会立刻抛 `TypeError`。该事实由 `tests/public-content-isolation.test.ts` 的 9 条用例覆盖（①② 引用隔离与改副本不污染常量、③ 写常量抛 `TypeError`、④ FAQ 同理、⑤ `loadPublicActivities` 返回同样是副本、⑥ structuredClone 不可用时回退、⑦ structuredClone 抛错时回退、⑧ 真实常量再次 deepFreeze 不抛错且逐层冻结）。
+**公开内容不会被页面改坏（深拷贝 + 冻结常量）**：`getPublicActivities()` / `getPublicFaqs()` / `loadPublicActivities()` 返回的是 `deepClone` 的**深拷贝**——数组、每个元素、元素里的 `meta.tags` 都是新建对象，与内存常量、与其它调用之间没有任何共享引用；而 `PUBLIC_ACTIVITIES` / `PUBLIC_FAQS` 由 `deepFreeze` **逐层冻结**（数组本身、每个元素、嵌套对象与嵌套数组全部 `Object.freeze`）。所以页面 / UI 改自己手里的副本不会污染常量、也不影响下一次读取；任何直接写常量的代码在严格模式下会立刻抛 `TypeError`。该事实由 `tests/public-content-isolation.test.ts` 的 11 条用例覆盖（①② 引用隔离与改副本不污染常量、③ 写常量抛 `TypeError`、④ FAQ 同理、⑤ `loadPublicActivities` 返回同样是副本、⑥ structuredClone 不可用时回退、⑦ structuredClone 抛错时回退、⑧ 真实常量再次 deepFreeze 不抛错且逐层冻结、⑨ 回退深拷贝对自引用与共享引用不栈溢出、⑩ `deepFreeze` 对自引用不抛错且可重复调用）。
 
 `deepClone` **优先使用运行时 `structuredClone`**（正确处理内建类型与循环引用），仅在运行时不提供或调用抛错时回退到手写递归；本文件的常量是字面量、**没有循环引用**，因此回退路径只覆盖数组 / 普通对象 / 原始值。`deepFreeze` 仍是手写递归，只用于这两份无环常量；若将来把图结构传进来，必须先做环检测（如 `WeakSet`），不能直接复用。
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（20 个测试文件 / 99 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（20 个测试文件 / 103 个用例全绿，退出码 0）；
 - `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（20 行 PASS，`npm run e2e` 复算，跑两遍逐字节一致）；
 - `docs/checks/e2e-determinism.log` / `docs/checks/e2e.log`：两遍 transcript 的 sha256（`identical=true`）与第一遍完整输出；
 - `tests/e2e/platform-sim.test.ts`：只替换 `wx` 全局，直接加载真实授权页 / 首页 / 活动列表页 / FAQ 页 / 发布页 / 弹窗组件 / `services/privacy-service.ts` / `utils/privacy-guard.ts` 的平台级 E2E（6 个用例）；
-- `tests/unload-settlement.test.ts`：卸载结算与同意竞态用例（用户已点同意后上报未决期间卸载 → 官方结算恰一次 agree 不降级；未作答卸载 → 恰一次 disagree、原生 0 次、原调用 fail；官方事件日志白名单脱敏；**兜底模式弹窗后卸载 → 平台结算 0 次、`getNativeResolutions()` 为空、弹窗以 `cancelled` 结算、原调用由守卫自己的拒绝路径 fail、后续调用仍重新弹窗**）；
-- `tests/public-content-isolation.test.ts`：公开内容隔离用例（两次调用返回的数组 / 元素 / 嵌套对象 / 嵌套数组互不同引用；改返回值的嵌套数组与字段后常量与下一次调用都不受影响；严格模式下写常量顶层字段、嵌套对象、嵌套数组都抛 `TypeError`；FAQ 同理；`loadPublicActivities` 返回的同样是深拷贝；`structuredClone` 缺失 / 调用抛错时回退手写递归仍为深拷贝；真实常量再次 `deepFreeze` 不抛错且逐层冻结）；
+- `tests/unload-settlement.test.ts`：卸载结算与同意竞态用例（用户已点同意后上报未决期间卸载 → 官方结算恰一次 agree 不降级；未作答卸载 → 恰一次 disagree、原生 0 次、原调用 fail；官方事件日志白名单脱敏；页面卸载日志的 buttonId 经 `safeId` 净化，路径穿越 / 超长值只留 `unknown`；**兜底模式弹窗后卸载 → 平台结算 0 次、`getNativeResolutions()` 为空、弹窗以 `cancelled` 结算、原调用由守卫自己的拒绝路径 fail、后续调用仍重新弹窗**）；
+- `tests/public-content-isolation.test.ts`：公开内容隔离用例（两次调用返回的数组 / 元素 / 嵌套对象 / 嵌套数组互不同引用；改返回值的嵌套数组与字段后常量与下一次调用都不受影响；严格模式下写常量顶层字段、嵌套对象、嵌套数组都抛 `TypeError`；FAQ 同理；`loadPublicActivities` 返回的同样是深拷贝；`structuredClone` 缺失 / 调用抛错时回退手写递归仍为深拷贝；回退路径用 WeakMap 处理自引用与共享引用；真实常量再次 `deepFreeze` 不抛错且逐层冻结；`deepFreeze` 对自引用不栈溢出）；
 - `tests/restricted-entry.test.ts`：受限模式下首页四个需授权入口先弹窗不跳转、报名页取手机号失败有可见提示的用例；
 - `tests/restricted-flow.test.ts`：AC2 完整流程的离线用例 6 条（暂不同意 → 受限浏览放行 → 入口弹窗不跳转 → 同意后继续 → 受控接口 0 次/上报恰好 1 次 → 拒绝后可再次触发授权）；
 - `tests/home-blocked.test.ts`：首页安全用例（启动确认前不渲染、未同意时受限且全程不调用隐私接口、公开内容照常加载、已同意恢复 normal）；

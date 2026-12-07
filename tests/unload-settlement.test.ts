@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PrivacyApiClient } from "../api/privacy-client";
 import { createMemoryStore } from "../utils/consent-store";
 import { PrivacyDialogBus } from "../utils/privacy-dialog-bus";
-import { PrivacyGuard, safeEventSummary, type GuardLogger } from "../utils/privacy-guard";
+import { PrivacyGuard, safeEventSummary, safeId, type GuardLogger } from "../utils/privacy-guard";
 import type { DialogDecision } from "../utils/privacy-types";
 import { getPrivacyUsage, resetPrivacyUsage } from "../utils/privacy-usage";
 import { installWxMock, uninstallWxMock, type WxMock } from "./helpers/wx-mock";
@@ -140,6 +140,56 @@ describe("official 模式卸载结算：用户已点同意不降级，未作答�
     const long = safeEventSummary({ api: "a".repeat(200), trigger: "t".repeat(200), scene: "s".repeat(200) });
     expect(long.length).toBe(120);
     expect(long.endsWith("…")).toBe(true);
+  });
+});
+
+describe("日志净化 safeId：动态标识只保留安全字符", () => {
+  let wxMock: WxMock;
+
+  beforeEach(() => {
+    resetPrivacyUsage();
+    wxMock = installWxMock({ hasOfficialEvent: true, nativeAgreeSupported: true });
+  });
+
+  afterEach(() => {
+    uninstallWxMock();
+  });
+
+  it("白名单字符与长度内的标识原样保留，其它一律降级 unknown", () => {
+    expect(safeId("agree-privacy-authorization")).toBe("agree-privacy-authorization");
+    expect(safeId("activity_signup:A2")).toBe("activity_signup:A2");
+    expect(safeId("page-unload")).toBe("page-unload");
+    expect(safeId("../../etc/passwd")).toBe("unknown");
+    expect(safeId("x".repeat(200))).toBe("unknown");
+    expect(safeId("line\nbreak")).toBe("unknown");
+    expect(safeId("")).toBe("unknown");
+    expect(safeId(undefined)).toBe("unknown");
+  });
+
+  it("页面卸载日志：路径穿越与超长 buttonId 不落原文，正常 id 保留", () => {
+    const first = createOfficialGuard(createDeferredApi().api);
+    first.guard.install(wxMock.surface);
+    wxMock.triggerNeedPrivacyAuthorizationForCall("chooseMedia", { fail: () => undefined });
+    first.guard.dispose("../../etc/passwd");
+    const line = first.logs.find((entry) => entry.indexOf("页面卸载未作答") >= 0) || "";
+    expect(line).toContain("unknown");
+    expect(line).not.toContain("etc/passwd");
+
+    const second = createOfficialGuard(createDeferredApi().api);
+    second.guard.install(wxMock.surface);
+    wxMock.triggerNeedPrivacyAuthorizationForCall("chooseMedia", { fail: () => undefined });
+    const longId = "x".repeat(200);
+    second.guard.dispose(longId);
+    const longLine = second.logs.find((entry) => entry.indexOf("页面卸载未作答") >= 0) || "";
+    expect(longLine).toContain("unknown");
+    expect(longLine).not.toContain(longId);
+
+    const third = createOfficialGuard(createDeferredApi().api);
+    third.guard.install(wxMock.surface);
+    wxMock.triggerNeedPrivacyAuthorizationForCall("chooseMedia", { fail: () => undefined });
+    third.guard.dispose("agree-privacy-authorization");
+    const normalLine = third.logs.find((entry) => entry.indexOf("页面卸载未作答") >= 0) || "";
+    expect(normalLine).toContain("agree-privacy-authorization");
   });
 });
 

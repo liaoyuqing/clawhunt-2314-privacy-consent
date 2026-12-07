@@ -37,9 +37,7 @@ export interface PublicFaq {
  * 深拷贝：优先用运行时标准能力 `structuredClone`，不可用或抛错时回退到手写递归。
  *
  * - 首选路径能正确处理 Date / Map / Set / RegExp 等内建类型，也天然支持循环引用；
- * - 回退路径只处理公开内容这种纯数据（数组、普通对象、null 与原始值），
- *   不处理函数与循环引用——本文件的常量是字面量、没有环，因此在旧基础库
- *   与小程序运行时里仍可工作；
+ * - 回退路径用 WeakMap 记录已访问对象，同样处理自引用与共享引用，不会栈溢出；
  * - structuredClone 抛错（例如传入函数）时静默回退，调用方拿到的仍是独立副本。
  */
 export function deepClone<T>(value: T): T {
@@ -53,41 +51,68 @@ export function deepClone<T>(value: T): T {
       // 运行时实现了 structuredClone 但无法克隆该值：交给下面的手写递归。
     }
   }
+  return cloneWithSeen(value, new WeakMap<object, unknown>()) as T;
+}
+
+/**
+ * 回退深拷贝：用 WeakMap 记录「原对象 → 已建副本」。
+ * 命中已访问对象时直接返回同一个副本，因此自引用（a.self = a）不会无限递归，
+ * 共享引用（a.x === a.y）在副本里也保持共享，结构与原对象一致。
+ */
+function cloneWithSeen(value: unknown, seen: WeakMap<object, unknown>): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) return seen.get(value);
+
   if (Array.isArray(value)) {
-    const source = value as unknown as unknown[];
-    return source.map((item) => deepClone(item)) as unknown as T;
-  }
-  if (value !== null && typeof value === 'object') {
-    const source = value as unknown as Record<string, unknown>;
-    const copy: Record<string, unknown> = {};
-    Object.keys(source).forEach((key) => {
-      copy[key] = deepClone(source[key]);
+    const copy: unknown[] = [];
+    seen.set(value, copy);
+    value.forEach((item) => {
+      copy.push(cloneWithSeen(item, seen));
     });
-    return copy as unknown as T;
+    return copy;
   }
-  return value;
+
+  const source = value as Record<string, unknown>;
+  const copy: Record<string, unknown> = {};
+  seen.set(value, copy);
+  Object.keys(source).forEach((key) => {
+    copy[key] = cloneWithSeen(source[key], seen);
+  });
+  return copy;
 }
 
 /**
  * 逐层冻结：数组的每个元素、普通对象的每个值都先递归冻结，再冻结自身。
  * 只冻结自身是浅冻结——嵌套数组仍可被 push，因此这里必须递归。
  *
- * 注意：本函数只用于本文件里由字面量构成的 PUBLIC_ACTIVITIES / PUBLIC_FAQS，
- * 这两份常量没有循环引用。若将来把图结构（对象间互相引用）传进来，必须先做
- * 环检测（例如 WeakSet 记录已访问节点），否则递归不会终止；这里不为此增加
- * 运行时开销。
+ * 内部用 WeakSet 记录已访问对象：自引用与共享引用只处理一次，重复调用也是幂等的。
+ * 本文件用于 PUBLIC_ACTIVITIES / PUBLIC_FAQS 两份常量，同时也能安全处理有环结构。
  */
 export function deepFreeze<T>(value: T): T {
+  return freezeWithSeen(value, new WeakSet<object>()) as T;
+}
+
+/**
+ * 逐层冻结：用 WeakSet 记录已访问对象，自引用与共享引用只处理一次，
+ * 因而不会因 a.self = a 无限递归；重复调用同一对象也是幂等的。
+ */
+function freezeWithSeen(value: unknown, seen: WeakSet<object>): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) return value;
+  seen.add(value);
+
   if (Array.isArray(value)) {
-    (value as unknown as unknown[]).forEach((item) => deepFreeze(item));
-    return Object.freeze(value) as unknown as T;
+    value.forEach((item) => {
+      freezeWithSeen(item, seen);
+    });
+    return Object.freeze(value);
   }
-  if (value !== null && typeof value === 'object') {
-    const source = value as unknown as Record<string, unknown>;
-    Object.keys(source).forEach((key) => deepFreeze(source[key]));
-    return Object.freeze(value) as unknown as T;
-  }
-  return value;
+
+  const source = value as Record<string, unknown>;
+  Object.keys(source).forEach((key) => {
+    freezeWithSeen(source[key], seen);
+  });
+  return Object.freeze(value);
 }
 
 /** 全部为虚构活动数据：逐层冻结的编译期常量，只读。 */

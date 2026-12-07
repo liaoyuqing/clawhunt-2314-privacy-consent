@@ -213,4 +213,49 @@ describe('公开内容隔离：冻结常量 + 深拷贝读取', () => {
     expect(Object.isFrozen(PUBLIC_FAQS)).toBe(true);
     expect(Object.isFrozen(PUBLIC_FAQS[0].meta!.tags)).toBe(true);
   });
+
+  it('⑨ 回退深拷贝处理自引用与共享引用：不栈溢出，副本自引用闭合且原对象不被改', () => {
+    Reflect.deleteProperty(globalThis, 'structuredClone');
+    expect(typeof (globalThis as { structuredClone?: unknown }).structuredClone).toBe('undefined');
+
+    interface CyclicNode {
+      name: string;
+      self?: CyclicNode;
+      child?: CyclicNode;
+      shared?: { tag: string };
+    }
+    const shared = { tag: 'shared' };
+    const original: CyclicNode = { name: 'root', shared };
+    original.self = original;
+    const twin: CyclicNode = { name: 'twin', shared };
+    original.self.child = twin;
+
+    const copy = deepClone(original);
+
+    expect(copy).not.toBe(original);
+    expect(copy.self).toBe(copy);
+    expect(copy.self!.child).not.toBe(twin);
+    expect(copy.shared).toBe(copy.self!.child!.shared);
+    expect(copy.shared).not.toBe(shared);
+    expect(original.self).toBe(original);
+    expect(original.self!.child).toBe(twin);
+    expect(original.shared).toBe(shared);
+  });
+
+  it('⑩ deepFreeze 处理自引用不抛错、逐层冻结且可重复调用', () => {
+    interface CyclicNode {
+      name: string;
+      self?: CyclicNode;
+    }
+    const cyclic: CyclicNode = { name: 'cyclic' };
+    cyclic.self = cyclic;
+
+    expect(() => deepFreeze(cyclic)).not.toThrow();
+    expect(Object.isFrozen(cyclic)).toBe(true);
+    expect(Object.isFrozen(cyclic.self)).toBe(true);
+    expect(() => deepFreeze(cyclic)).not.toThrow();
+    expect(() => {
+      (cyclic as { name: string }).name = 'mutated';
+    }).toThrow(TypeError);
+  });
 });

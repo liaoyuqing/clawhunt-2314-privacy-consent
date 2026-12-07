@@ -127,6 +127,21 @@ export function safeEventSummary(event: unknown): string {
     : summary;
 }
 
+/** 日志里允许出现的动态标识字符集：字母、数字、下划线、点、冒号、连字符。 */
+const SAFE_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
+
+/**
+ * 日志净化：buttonId / 页面路径等动态值只保留安全字符且长度受限，
+ * 不匹配（路径穿越、空白、换行、超长）一律降级为 'unknown'。
+ *
+ * 这些值来自基础库或页面调用方，不是用户身份，但可能夹带内部组件标识
+ * 或构造过的换行，直接拼进日志会污染日志行；因此日志侧一律过这个函数，
+ * 原始值仍按协议原样回传给平台，不改调用语义。
+ */
+export function safeId(value: unknown): string {
+  return typeof value === 'string' && SAFE_ID_PATTERN.test(value) ? value : 'unknown';
+}
+
 /**
  * 隐私守卫工作模式：
  * - official：运行环境提供官方 wx.onNeedPrivacyAuthorization，只注册官方事件监听，
@@ -600,7 +615,7 @@ export class PrivacyGuard {
     } catch (e) {
       this.logger.warn('页面卸载按拒绝结算异常：' + String(e));
     }
-    this.logger.warn('页面卸载未作答，按拒绝结算（fail-closed）：' + buttonId);
+    this.logger.warn('页面卸载未作答，按拒绝结算（fail-closed）：' + safeId(buttonId));
   }
 
   /**
