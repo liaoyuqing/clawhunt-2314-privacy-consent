@@ -1,0 +1,6 @@
+<view class="page">
+  <view class="card" wx:for="{{faqs}}" wx:key="q">
+    <view class="card-title">{{item.q}}</view>
+    <view class="card-body">{{item.a}}</view>
+  </view>
+</view>

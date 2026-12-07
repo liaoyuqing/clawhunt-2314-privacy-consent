@@ -1,0 +1,5 @@
+.status {
+  color: #7a808c;
+  font-size: 24rpx;
+  margin-top: 16rpx;
+}

@@ -1,0 +1,31 @@
+<view class="page">
+  <view wx:if="{{booting}}" class="card">
+    <view class="card-title">正在检查隐私授权状态</view>
+    <view class="card-body">启动拦截判定完成后才会渲染首页内容。</view>
+  </view>
+  <block wx:else>
+    <view class="card">
+      <view class="card-title">会员空间</view>
+      <view class="card-body">
+        本页面为示例首页。启动拦截通过后才会进入首页；同意前不会调用任何隐私业务接口。
+      </view>
+      <view class="status">隐私状态：{{privacyStatus}}</view>
+      <view class="status">隐私元数据接口调用次数：{{apiCallCount}}</view>
+      <view class="status">受控隐私接口调用次数：{{guardedCalls}}</view>
+      <view class="status">同意上报次数：{{consentPosts}}</view>
+    </view>
+    <view class="card">
+      <view class="card-title">可浏览的公开内容</view>
+      <view class="link" bindtap="goActivityList">公开活动列表</view>
+      <view class="link" bindtap="goFaq">常见问题</view>
+    </view>
+    <view class="card">
+      <view class="card-title">需授权的入口</view>
+      <view class="link" bindtap="goSignup">活动报名（需授权）</view>
+      <view class="link" bindtap="goPublish">发布动态（需授权）</view>
+      <view class="link" bindtap="goScan">扫码签到（需授权）</view>
+      <view class="link" bindtap="goProfile">我的（需授权）</view>
+    </view>
+  </block>
+  <privacy-dialog scene="on_demand" bind:agree="onDialogAgree" bind:reject="onDialogReject" />
+</view>

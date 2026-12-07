@@ -1,0 +1,10 @@
+.status {
+  color: #7a808c;
+  font-size: 26rpx;
+  margin-top: 12rpx;
+}
+
+.link {
+  display: block;
+  margin-bottom: 8rpx;
+}

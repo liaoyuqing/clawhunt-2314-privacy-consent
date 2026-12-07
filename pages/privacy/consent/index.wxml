@@ -1,0 +1,32 @@
+<view class="page consent-page">
+  <view class="card" wx:if="{{versionUpdate}}">
+    <view class="card-title">隐私指引已更新</view>
+    <view class="card-body">
+      <view wx:for="{{changeSummary}}" wx:key="*this" class="change-item">{{item}}</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">{{policy.title}}</view>
+    <view class="card-body">{{policy.summary}}</view>
+    <view class="meta-row">
+      <text class="meta">指引版本：{{policy.version}}</text>
+      <text class="meta">更新日期：{{policy.updatedAt}}</text>
+    </view>
+    <view class="link" bindtap="onOpenFullText">查看完整指引</view>
+    <view class="meta">（站内全文页：pages/privacy/full/index；同时调用 wx.openPrivacyContract 打开微信隐私协议）</view>
+  </view>
+
+  <button
+    class="btn-primary agree-btn"
+    open-type="agreePrivacyAuthorization"
+    bindagreeprivacyauthorization="onAgreePrivacyAuthorization"
+    bindtap="onAgreeTap"
+  >同意并继续</button>
+
+  <button class="btn-ghost" bindtap="onDecline" disabled="{{submitting}}">暂不同意</button>
+
+  <view class="tip">
+    点击「暂不同意」将进入受限模式：仅可浏览公开活动列表与常见问题；点击报名、发布动态、扫码等入口会重新弹出授权。
+  </view>
+</view>

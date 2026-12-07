@@ -1,0 +1,138 @@
+# 会员空间小程序 · 隐私首次授权页与全局隐私守卫
+
+订单 2314（S3-MINI-087）。微信原生小程序 + TypeScript + TDesign 组件，实现三块能力：
+
+1. **启动拦截**：首次启动 / `wx.getPrivacySetting` 返回 `needAuthorization=true` / 同意状态返回 `need_reconsent=true` 时，首页渲染前先进授权页；
+2. **全局隐私守卫**：注册 `wx.onNeedPrivacyAuthorization`，任意页面调用 `getPhoneNumber` / `chooseMedia` / `scanCode` / `getLocation` 前先弹自定义授权弹窗，同意后原调用继续，拒绝则 reject + toast；
+3. **版本更新**：`need_reconsent=true` 时弹「隐私指引已更新」并展示变更摘要，同意后才能使用需登录的功能（`scene=version_update`）。
+
+所有业务接口在本交付中默认走 **mock 传输层**，真实后端只需替换传输层实现即可对接（见「对接点」）。
+
+---
+
+## 目录结构
+
+```
+api/
+  privacy-transport.ts     接口地址常量 + 调用记录器（用于断言「同意前不调用隐私接口」）
+  privacy-client.ts        隐私接口客户端（策略摘要 / 同意状态 / 提交同意）
+  privacy-mock.ts          mock 传输层与三种场景（first_launch / need_reconsent / granted）
+  privacy-wx-transport.ts  真实后端传输层（wx.request）
+utils/
+  privacy-types.ts         领域类型
+  privacy-guard.ts         隐私守卫：启动拦截 / 弹窗决策 / 受控接口放行
+  privacy-startup.ts       启动决策纯函数（need_reconsent 优先）
+  privacy-dialog-bus.ts    授权弹窗总线（guard ↔ 弹窗组件）
+  restricted-routes.ts     受限模式路由表
+  consent-store.ts         同意状态本地存储
+  privacy-usage.ts         运行时计数器（受控接口调用次数、同意上报次数）
+  wx-surface.ts            全局 wx → 守卫接口的适配层
+components/privacy-dialog/ 自定义授权弹窗组件（TDesign dialog + 原生 agreePrivacyAuthorization 按钮）
+pages/
+  index/                   首页（展示隐私状态与接口调用次数）
+  privacy/consent/         隐私首次授权页（同意 / 暂不同意 / 查看完整指引）
+  privacy/full/            隐私指引站内全文页
+  activity/list/           公开活动列表（受限模式可浏览）
+  activity/signup/         活动报名（需授权）
+  activity/publish/        发布动态（需授权）
+  scan/                    扫码签到（需授权）
+  faq/                     常见问题（受限模式可浏览）
+  profile/                 我的（需授权，可撤回授权）
+services/privacy-service.ts 单例装配（mock / 真实传输层切换点）
+tests/                     vitest 单元测试（含故意易感的反向对照）
+docs/checks/               实跑命令的真实输出日志
+docs/screenshots/          微信开发者工具模拟器截图与录屏
+scripts/                   构建与证据清单脚本
+```
+
+## 运行环境
+
+| 项目 | 版本 |
+| --- | --- |
+| Node.js | v26.13.1 |
+| npm | 11.20.0 |
+| TypeScript | 5.9.3 |
+| vitest | 5.1.2 |
+| tdesign-miniprogram | 1.18.x |
+| miniprogram-api-typings | 5.3.1 |
+| 微信开发者工具 | 稳定版（基础库 3.6.4，TypeScript 编译插件） |
+
+## 安装与运行
+
+```bash
+npm install          # 安装依赖
+npm run build        # 把 tdesign-miniprogram 拷进 miniprogram_npm，开发者工具可直接编译
+npm run typecheck    # tsc --noEmit 类型检查
+npm test             # vitest run 单元测试
+npm run evidence     # 汇总 docs/checks 下的证据清单
+npm run verify       # typecheck + test + build + evidence 全量校验
+```
+
+用微信开发者工具「导入项目」选择本仓库根目录即可编译运行（`project.config.json` 已带 `appid` 与编译模式列表）。
+
+## 隐私接口与业务接口
+
+| 用途 | 方法 | 路径 |
+| --- | --- | --- |
+| 指引摘要 | GET | `/api/mini/privacy/policy/current` |
+| 同意状态 | GET | `/api/mini/privacy/consents/status` |
+| 上报同意 | POST | `/api/mini/privacy/consents`（`action=agree`、`scene=first_launch` / `version_update` / `on_demand`） |
+
+同意上报只发生在 `open-type="agreePrivacyAuthorization"` 按钮的 `bindagreeprivacyauthorization` 回调里，
+普通 `bindtap` 不会触发上报（见 `pages/privacy/consent/index.ts`）。
+
+## mock 场景切换（开发者工具模拟器复现用）
+
+mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
+
+| 场景 | 表现 |
+| --- | --- |
+| `first_launch` | 未同意，指引版本为当前版本，模拟清除数据后的首次启动 |
+| `need_reconsent` | 已同意但同意版本是 `2026.11.01`，当前指引版本 `2026.12.01`，`need_reconsent=true` |
+| `granted` | 已同意且版本一致，启动直接进首页 |
+
+在开发者工具控制台执行 `wx.setStorageSync("clawhunt_privacy_scenario", "need_reconsent")` 后重新编译即可复现版本更新场景。
+
+## 对接真实后端
+
+`api/privacy-wx-transport.ts` 已实现 `wx.request` 传输层。把 `services/privacy-service.ts` 里
+`createMockTransport(mockState)` 换成 `createWxTransport("你的后端域名")` 即可切到真实接口，
+业务代码与守卫逻辑无需改动。
+
+## 受限模式路由表
+
+`utils/restricted-routes.ts` 登记了每条路由在受限模式下是否可浏览：
+
+| 路由 | 受限模式 | 说明 |
+| --- | --- | --- |
+| `pages/index/index` | 可浏览 | 首页只展示公开信息 |
+| `pages/activity/list/index` | 可浏览 | 公开活动列表 |
+| `pages/faq/index` | 可浏览 | 常见问题 |
+| `pages/privacy/consent/index` | 可浏览 | 授权页在受限模式下同样可达 |
+| `pages/privacy/full/index` | 可浏览 | 指引全文 |
+| `pages/activity/signup/index` | 需重新授权 | 报名需要登录与手机号 |
+| `pages/profile/index` | 需重新授权 | 个人中心需要登录 |
+| `pages/activity/publish/index` | 需重新授权 | 发布动态需要相册与摄像头 |
+| `pages/scan/index` | 需重新授权 | 扫码签到需要摄像头与位置 |
+
+## 证据
+
+- `docs/checks/vitest.log`：单元测试实跑输出；
+- `docs/checks/typecheck.log`：类型检查实跑输出；
+- `docs/checks/ac-states.log`：每条 AC 的状态项、期望值与实测值（纯文本，可直接核对）；
+- `docs/checks/screenshots.log`：微信开发者工具模拟器截图清单；
+- `docs/checks/evidence-manifest.json`：证据清单（脚本生成）；
+- `docs/screenshots/`：模拟器截图与录屏文件。
+
+## 录屏说明
+
+本单录屏由 **微信开发者工具模拟器** 录制，**不是真机录屏**（当前环境没有可用的真机与真机调试通道）。
+模拟器无法直接导出视频文件，因此录屏由模拟器截图序列经 ffmpeg 合成，文件与时长记录在 `docs/checks/screenshots.log`。
+截图与录屏中的业务数据全部为虚构数据。
+
+## 隐私合规说明
+
+- 授权页不展示任何第三方悬浮入口；
+- 同意前不调用 `getPhoneNumber` / `chooseMedia` / `scanCode` / `getLocation`；
+- 受控接口只在守卫放行后调用，并计入运行时计数器；
+- 仓库内所有活动、企业、联系人数据均为虚构。

@@ -1,0 +1,10 @@
+<view class="page">
+  <view class="card">
+    <view class="card-title">发布动态</view>
+    <view class="card-body">发布动态需要相册与摄像头权限，未授权时进入本页会重新弹出授权弹窗。</view>
+    <button class="btn-primary" bindtap="onTrigger">选择图片并发布</button>
+    <view class="status">最近一次结果：{{result}}</view>
+    <view class="status">原调用是否已执行：{{invoked}}</view>
+  </view>
+  <privacy-dialog scene="on_demand" bind:agree="onDialogAgree" bind:reject="onDialogReject" />
+</view>

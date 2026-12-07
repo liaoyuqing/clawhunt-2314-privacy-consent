@@ -1,0 +1,51 @@
+.consent-page {
+  padding-bottom: 96rpx;
+}
+
+.agree-btn {
+  margin-top: 8rpx;
+}
+
+.meta-row {
+  margin-top: 16rpx;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.meta {
+  color: #7a808c;
+  font-size: 24rpx;
+  margin-right: 24rpx;
+}
+
+.change-item {
+  line-height: 40rpx;
+}
+
+.tip {
+  margin-top: 24rpx;
+  color: #7a808c;
+  font-size: 24rpx;
+  line-height: 38rpx;
+}
+.meta-row {
+  display: flex;
+  gap: 24rpx;
+  margin-top: 16rpx;
+}
+
+.meta {
+  color: #7a808c;
+  font-size: 24rpx;
+}
+
+.change-item {
+  color: #4a5160;
+  line-height: 44rpx;
+}
+
+.tip {
+  color: #7a808c;
+  font-size: 24rpx;
+  line-height: 40rpx;
+}

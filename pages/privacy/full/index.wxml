@@ -1,0 +1,6 @@
+<view class="page">
+  <view class="card">
+    <view class="card-title">{{policy.title}}</view>
+    <view class="card-body">{{policy.fullText}}</view>
+  </view>
+</view>

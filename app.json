@@ -1,0 +1,29 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/privacy/consent/index",
+    "pages/privacy/full/index",
+    "pages/activity/list/index",
+    "pages/faq/index",
+    "pages/activity/signup/index",
+    "pages/profile/index",
+    "pages/activity/publish/index",
+    "pages/scan/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "会员空间",
+    "navigationBarBackgroundColor": "#0052d9",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f5f6f8"
+  },
+  "requiredPrivateInfos": [
+    "getLocation",
+    "chooseLocation"
+  ],
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于展示附近的会员空间活动场地"
+    }
+  },
+  "sitemapLocation": "sitemap.json"
+}

@@ -1,0 +1,47 @@
+page {
+  background: #f5f6f8;
+  color: #1b1f27;
+  font-size: 28rpx;
+}
+
+.page {
+  padding: 32rpx 32rpx 64rpx;
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 32rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(27, 31, 39, 0.06);
+}
+
+.card-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  margin-bottom: 16rpx;
+}
+
+.card-body {
+  color: #4a5160;
+  line-height: 44rpx;
+}
+
+.link {
+  color: #0052d9;
+  margin-top: 20rpx;
+}
+
+.btn-primary {
+  background: #0052d9;
+  color: #ffffff;
+  border-radius: 16rpx;
+  margin-bottom: 24rpx;
+}
+
+.btn-ghost {
+  background: #ffffff;
+  color: #4a5160;
+  border: 1rpx solid #d7dae0;
+  border-radius: 16rpx;
+}

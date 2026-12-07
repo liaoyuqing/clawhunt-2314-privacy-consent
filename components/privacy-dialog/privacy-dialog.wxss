@@ -1,0 +1,49 @@
+.dialog-extra {
+  margin-top: 16rpx;
+}
+
+.dialog-change {
+  background: #f2f6ff;
+  border-radius: 12rpx;
+  padding: 20rpx;
+}
+
+.dialog-change-title {
+  font-weight: 600;
+  margin-bottom: 8rpx;
+}
+
+.dialog-change-item {
+  color: #4a5160;
+  line-height: 40rpx;
+  font-size: 26rpx;
+}
+
+.dialog-version,
+.dialog-api {
+  color: #7a808c;
+  font-size: 24rpx;
+  margin-top: 12rpx;
+}
+.dialog-actions {
+  display: flex;
+  gap: 16rpx;
+  width: 100%;
+}
+
+.dialog-agree {
+  flex: 1;
+  background: #0052d9;
+  color: #ffffff;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+}
+
+.dialog-cancel {
+  flex: 1;
+  background: #ffffff;
+  color: #4a5160;
+  border: 1rpx solid #d7dae0;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+}

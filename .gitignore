@@ -1,0 +1,10 @@
+node_modules/
+*.log
+!docs/checks/*.log
+.DS_Store
+project.private.config.json
+coverage/
+.vitest/
+
+# tdesign 组件由 npm run build 拷贝，不进版本库，避免仓库背上第三方产物
+miniprogram_npm/

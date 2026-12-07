@@ -1,0 +1,15 @@
+<view class="page">
+  <view class="card">
+    <view class="card-title">活动报名（需授权功能）</view>
+    <view class="card-body">
+      报名需要获取手机号用于报名确认。点击下方按钮会触发隐私守卫：先弹自定义授权弹窗，同意后才继续调用。
+    </view>
+    <button
+      class="btn-primary"
+      open-type="getPhoneNumber"
+      bindgetphonenumber="onGetPhoneNumber"
+    >获取手机号并报名</button>
+    <view class="status">最近一次结果：{{result}}</view>
+  </view>
+  <privacy-dialog scene="on_demand" bind:agree="onDialogAgree" bind:reject="onDialogReject" />
+</view>

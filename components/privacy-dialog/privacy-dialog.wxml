@@ -1,0 +1,29 @@
+<t-dialog
+  visible="{{visible}}"
+  title="{{title}}"
+  content="{{summary}}"
+  closeBtn="{{false}}"
+  closeOnOverlayClick="{{false}}"
+  preventScrollThrough="{{true}}"
+  bind:close="onCancel"
+>
+  <view slot="content" class="dialog-extra">
+    <view wx:if="{{changeSummary.length}}" class="dialog-change">
+      <view class="dialog-change-title">变更摘要</view>
+      <view wx:for="{{changeSummary}}" wx:key="*this" class="dialog-change-item">{{item}}</view>
+    </view>
+    <view wx:if="{{policyVersion}}" class="dialog-version">指引版本：{{policyVersion}}</view>
+    <view wx:if="{{apiName}}" class="dialog-api">触发接口：{{apiName}}</view>
+  </view>
+  <view slot="confirm-btn" class="dialog-actions">
+    <button
+      id="agree-privacy-authorization"
+      class="dialog-agree"
+      open-type="agreePrivacyAuthorization"
+      bindagreeprivacyauthorization="onAgreeNative"
+    >{{confirmText}}</button>
+  </view>
+  <view slot="cancel-btn" class="dialog-actions">
+    <button class="dialog-cancel" bindtap="onCancel">{{cancelText}}</button>
+  </view>
+</t-dialog>

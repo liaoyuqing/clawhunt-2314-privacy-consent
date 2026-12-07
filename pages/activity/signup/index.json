@@ -1,0 +1,6 @@
+{
+  "usingComponents": {
+    "privacy-dialog": "/components/privacy-dialog/privacy-dialog"
+  },
+  "navigationBarTitleText": "活动报名"
+}

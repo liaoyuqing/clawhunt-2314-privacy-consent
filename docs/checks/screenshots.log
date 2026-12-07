@@ -1,0 +1,25 @@
+# 模拟器截图与录屏清单
+# 采集方式: 微信开发者工具（稳定版，基础库 3.6.4）模拟器，miniprogram-automator 直连自动化端口取帧
+# 重要声明: 以下录屏是**微信开发者工具模拟器录屏，不是真机录屏**（当前环境没有可用真机与真机调试通道）
+# 模拟器无法直接导出视频，录屏由模拟器截图序列经 ffmpeg 合成；所有业务数据为虚构数据
+
+## 录屏
+| 文件 | 时长 | 覆盖内容 |
+| --- | --- | --- |
+| docs/screenshots/ac1-first-launch-consent-page.mp4 | 00:00:15 | 清除本地数据后首次启动，直接进入隐私授权页；同意前受控隐私接口调用次数 0 |
+| docs/screenshots/ac2-restricted-mode-reconsent.mp4 | 00:00:26 | 点「暂不同意」进入受限模式，可浏览活动列表与常见问题，点「立即报名」再次弹出授权弹窗 |
+
+## 截图
+| 文件 | 覆盖内容 |
+| --- | --- |
+| docs/screenshots/ac1-01-first-launch-consent-page.png | AC1 首次启动直接落在隐私授权页（无任何悬浮入口） |
+| docs/screenshots/ac1-02-first-launch-consent-page.png | AC1 授权页下半部分：查看完整指引 / 同意并继续 / 暂不同意 |
+| docs/screenshots/ac2-01-restricted-activity-list.png | AC2 受限模式公开活动列表（受限模式提示 + 3 条虚构活动） |
+| docs/screenshots/ac2-02-restricted-faq.png | AC2 受限模式可浏览常见问题页 |
+| docs/screenshots/ac2-03-reconsent-dialog-on-signup.png | AC2 点击报名后再次弹出授权弹窗（触发接口 activity_signup:A1） |
+| docs/screenshots/ac3-01-consent-page-before-agree.png | AC3 点击同意前的授权页状态 |
+| docs/screenshots/ac3-02-after-agree-home.png | AC3 同意后回到首页，首页显示已同意与接口调用次数 |
+| docs/screenshots/ac4-01-version-update-consent-page.png | AC4 隐私指引已更新弹窗（变更摘要 3 条 + 当前指引版本） |
+| docs/screenshots/ac5-01-guard-blocks-chooseMedia.png | AC5 守卫在 chooseMedia 之前弹出授权弹窗，原调用尚未执行 |
+| docs/screenshots/ac5-02-guard-allowed-chooseMedia-executed.png | AC5 弹窗同意后原调用继续执行（原调用是否已执行 = true） |
+

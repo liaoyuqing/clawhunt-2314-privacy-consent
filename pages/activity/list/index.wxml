@@ -1,0 +1,14 @@
+<view class="page">
+  <view class="card" wx:if="{{restricted}}">
+    <view class="card-title">受限模式</view>
+    <view class="card-body">
+      你尚未同意隐私指引，当前仅可浏览公开活动列表与常见问题。点击「立即报名」会重新弹出授权弹窗。
+    </view>
+  </view>
+  <view class="card" wx:for="{{activities}}" wx:key="id">
+    <view class="card-title">{{item.title}}</view>
+    <view class="card-body">{{item.date}} · {{item.city}}</view>
+    <button class="btn-primary signup-btn" data-id="{{item.id}}" bindtap="onSignup">立即报名</button>
+  </view>
+  <privacy-dialog scene="on_demand" bind:agree="onDialogAgree" bind:reject="onDialogReject" />
+</view>
