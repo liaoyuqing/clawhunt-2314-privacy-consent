@@ -69,6 +69,7 @@ pages/
   profile/                 我的（需授权，可撤回授权）
 services/privacy-service.ts 单例装配（mock / 真实传输层切换点）
 tests/                     vitest 单元测试（含反向对照、safety 加固与受限入口拦截用例）
+tests/e2e/                 平台级确定性 E2E（假平台按官方隐私事件语义驱动，输出 e2e-transcript.log）
 docs/checks/               实跑命令的真实输出日志
 docs/screenshots/          微信开发者工具模拟器截图与录屏
 scripts/
@@ -102,6 +103,25 @@ npm run verify       # typecheck + test + build + evidence 全量校验
 ```
 
 用微信开发者工具「导入项目」选择本仓库根目录即可编译运行（`project.config.json` 已带 `appid` 与编译模式列表）。
+
+## 离线验证：平台级确定性 E2E
+
+真机录屏只能靠人眼复核，不能逐字节重算。为了让「官方隐私事件 → 自定义弹窗 → resolve → 原调用继续/失败」这条链路在没有手机、没有开发者工具时也能确定性复算，仓库提供假平台 E2E：
+
+```bash
+npm run e2e        # 等价于 vitest run tests/e2e
+```
+
+`tests/e2e/platform-sim.ts` 按微信官方语义造了一个平台对象：
+
+- `onNeedPrivacyAuthorization(cb)` 记录小程序注册的回调；
+- 小程序调用 `chooseMedia` / `getPhoneNumber` 时，平台先查授权状态；未授权就**先**用官方双参数签名 `(resolve, event)` 调用回调，`event` 含 `api` / `trigger` / `buttonId`；
+- 只有收到 `resolve({ event: 'agree', buttonId })` 才执行原生实现；收到 `resolve({ event: 'disagree' })` 则原调用 `fail`，原生实现一次都不会执行；
+- 同一轮等待中重复触发复用同一个 `resolve`，平台不会产生第二次授权轮次。
+
+`tests/e2e/platform-sim.test.ts` 用真实页面配置（`pages/index`、`pages/privacy/consent`、`pages/activity/publish`）驱动 AC1/AC2/AC3/AC5 的状态迁移：首启先跳授权页 → 暂不同意进受限 → 报名入口弹窗且不跳页 → 同意后跳转并上报 1 次 → 发布页 `chooseMedia` 先触发守卫。另含拒绝时原生未执行、3000ms 超时后迟到同意不放行、同一接口重复触发只弹一次窗。
+
+每一步向 `docs/checks/e2e-transcript.log` 追加一行纯文本 `PASS <编号> <状态>`，共 18 行；不含时间戳、随机数、设备信息，重跑逐字节一致（可自行计算文件哈希对比）。因此审阅者不需要真机即可复算 official 分支的状态迁移；真机录屏仍作为真实微信客户端行为的补充证据。
 
 ## 全局隐私守卫（本单核心机制）
 
@@ -178,7 +198,8 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（16 个测试文件 / 79 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（17 个测试文件 / 85 个用例全绿，退出码 0）；
+- `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（18 行 PASS，`npm run e2e` 复算，重跑逐字节一致）；
 - `tests/restricted-entry.test.ts`：受限模式下首页四个需授权入口先弹窗不跳转、报名页取手机号失败有可见提示的用例；
 - `tests/restricted-flow.test.ts`：AC2 完整流程的离线用例 6 条（暂不同意 → 受限浏览放行 → 入口弹窗不跳转 → 同意后继续 → 受控接口 0 次/上报恰好 1 次 → 拒绝后可再次触发授权）；
 - `tests/home-blocked.test.ts`：首页安全用例（启动确认前不渲染、未同意时受限且全程不调用隐私接口、公开内容照常加载、已同意恢复 normal）；

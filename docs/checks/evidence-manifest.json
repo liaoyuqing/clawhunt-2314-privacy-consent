@@ -17,6 +17,21 @@
       "lines": 4
     },
     {
+      "path": "docs/checks/e2e-determinism.log",
+      "bytes": 211,
+      "lines": 6
+    },
+    {
+      "path": "docs/checks/e2e-transcript.log",
+      "bytes": 1372,
+      "lines": 19
+    },
+    {
+      "path": "docs/checks/e2e.log",
+      "bytes": 345,
+      "lines": 16
+    },
+    {
       "path": "docs/checks/evidence-run.log",
       "bytes": 5575,
       "lines": 46
@@ -38,8 +53,8 @@
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 1052,
-      "lines": 29
+      "bytes": 1103,
+      "lines": 28
     }
   ],
   "screenshots": [

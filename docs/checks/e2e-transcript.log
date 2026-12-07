@@ -1,0 +1,18 @@
+PASS AC1-01 官方事件注册=1 非法改写 wx=0 工作模式=official
+PASS AC1-02 启动决策=consent-page 场景=first_launch 原因=need_authorization
+PASS AC1-03 首页先等启动结论并 reLaunch 授权页 首页数据未渲染
+PASS AC1-04 指引摘要版本=2026.12.01 变更摘要=3 条 打开完整指引=1 次
+PASS AC2-01 暂不同意 切换到受限列表 当前模式=restricted
+PASS AC2-02 点活动报名 弹窗=activity_signup 跳转=0
+PASS AC2-03 弹窗暂不同意 跳转=0 toast=需要同意隐私授权后使用
+PASS AC2-04 弹窗同意 跳转=/pages/activity/signup/index 上报=1 场景=on_demand
+PASS AC3-01 授权页同意 上报=1 场景=first_launch 动作=agree
+PASS AC3-02 原生回调重复触发 上报仍=1（防重复闸门生效）
+PASS AC5-01 受控接口 chooseMedia 先触发官方事件 api=chooseMedia trigger=api
+PASS AC5-02 同意前 原生实现执行=0 授权弹窗=1
+PASS AC5-03 同意后 原生执行=1 原调用返回=1 个临时文件 resolve=agree 一次
+PASS AC5-04 暂不同意 resolve=disagree 原生执行=0 原调用=fail 弹窗关闭
+PASS AC5-05 超时=3000ms 自动 resolve=disagree 原生执行=0
+PASS AC5-06 超时后迟到 agree 被拒 consentId=official-timeout-expired 上报=0
+PASS AC5-07 同一轮重复触发=2 次 授权弹窗=1 次
+PASS AC5-08 同意 resolve=1 次 两次原调用均放行 原生执行=2
