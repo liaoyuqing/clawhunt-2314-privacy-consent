@@ -1,5 +1,30 @@
-$ node -e "connect simulator; state(mp)"   # 微信开发者工具模拟器，自动化端口 9421
-{"decision":{"action":"consent-page","scene":"first_launch","reason":"first_launch"},"apiCalls":["GET /api/mini/privacy/consents/status"],"usage":{"guardedCalls":0,"consentPosts":0,"metadataReads":1,"guardedBreakdown":{}},"hook":{"mode":"official","hooked":[],"absent":[],"failed":[],"total":0}}
-
-# 结论：授权页渲染阶段 apiCalls 仅含启动判定 GET consents/status（1 次元数据读取）；
-# GET /api/mini/privacy/policy/current 次数 = 0，指引摘要/版本/变更点来自 utils/privacy-policy-snapshot.ts。
+# 模拟器 AC1 零请求探针（第 19 轮）
+# 命令: node probe-ac1-zero.cjs（工作目录 E:/AI接单/Clawhunt-4/delivery/work/2314，经 miniprogram-automator 连 ws://127.0.0.1:9421）
+# 前置: clearStorageSync + removeStorageSync('clawhunt_privacy_consent_v1') + scenario=first_launch，再执行 CLI simulator_refresh
+# 采集时间: 2026-12-08T05:46:58+08:00
+{
+  "decision": {
+    "action": "consent-page",
+    "scene": "first_launch",
+    "reason": "first_launch"
+  },
+  "usage": {
+    "guardedCalls": 0,
+    "consentPosts": 0,
+    "metadataReads": 0,
+    "guardedBreakdown": {}
+  },
+  "apiCalls": [],
+  "hook": {
+    "mode": "official",
+    "hooked": [],
+    "absent": [],
+    "failed": [],
+    "total": 0
+  },
+  "stack": [
+    "pages/privacy/consent/index"
+  ]
+}
+# 结论: 启动决策 consent-page/first_launch；apiCalls 为空 = 总请求 0、policy 0、consents/status 0；metadataReads=0；
+#       privacy guard mode=official 且未改写任何 wx 函数；页面栈仅授权页。

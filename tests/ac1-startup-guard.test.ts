@@ -26,9 +26,8 @@ describe("AC1 首次启动拦截：同意前首页不调用任何隐私接口", 
     expect(decision.reason).toBe("first_launch");
 
     const calls = getApiCallRecords();
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe(PRIVACY_API.consentStatus);
-    expect(calls[0].url).not.toBe(PRIVACY_API.consents);
+    // 启动判定只读本地存储：同意前一次 HTTP 都不发。
+    expect(calls).toHaveLength(0);
     expect(countApiCalls(PRIVACY_API.consents)).toBe(0);
   });
 

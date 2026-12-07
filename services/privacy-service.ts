@@ -49,7 +49,8 @@ export function createPrivacyService(scenario?: MockScenario): PrivacyService {
 }
 
 /**
- * 执行启动拦截：注册 wx.onNeedPrivacyAuthorization 并读取隐私设置与同意状态。
+ * 执行启动拦截：注册 wx.onNeedPrivacyAuthorization 并读取隐私设置与本地同意记录。
+ * 启动路径不发任何 HTTP / wx.request；服务端同意状态只在用户同意成功后同步。
  * 结果写入 service.decision，首页通过 whenBooted() 等待。
  */
 export function bootPrivacyService(service: PrivacyService): Promise<StartupDecision | null> {

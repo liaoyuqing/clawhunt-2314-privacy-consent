@@ -191,9 +191,9 @@ export class PrivacyGuard {
   private readonly nativeConfirmDelayMs: number;
   private readonly timers: GuardTimers;
   private consentVersion: string | null = null;
-  private policyVersion = '';
+  private policyVersion = PRIVACY_POLICY_SNAPSHOT.version;
   private policySummary = '';
-  /** 指引版本变更标记：boot 时由 consent-status 写入，决定重新授权时使用的场景。 */
+  /** 指引版本变更标记：boot 时由本地同意记录与打包快照版本比对得出，决定重新授权场景。 */
   private needReconsent = false;
   private changeSummary: string[] = [];
   /**
@@ -238,6 +238,8 @@ export class PrivacyGuard {
     this.timers = options.timers || defaultTimers;
     // 离线兜底：弹窗摘要先用打包快照，保证任何页面的授权弹窗在未联网时也有内容。
     // 远端最新指引只在用户同意后由授权页刷新，绝不参与同意前的渲染。
+    // 当前指引版本同样以打包快照为准，启动判定不再向服务端读取同意状态。
+    this.policyVersion = PRIVACY_POLICY_SNAPSHOT.version;
     this.policySummary = PRIVACY_POLICY_SNAPSHOT.summary;
     this.changeSummary = PRIVACY_POLICY_SNAPSHOT.changeSummary.slice();
   }
@@ -375,11 +377,10 @@ export class PrivacyGuard {
     const stored = readStoredConsent(this.store);
     const firstLaunch = !stored && !this.store.get('clawhunt_privacy_launched');
     this.store.set('clawhunt_privacy_launched', '1');
-    const status = await this.api.getConsentStatus();
-    recordMetadataRead();
-    this.policyVersion = status.currentPolicyVersion;
-    const needReconsent = status.need_reconsent ||
-      (!!stored && !!stored.consentVersion && status.currentPolicyVersion !== stored.consentVersion);
+    // 结构性保证：启动判定只读本地存储与打包快照，同意前不发起任何 HTTP / wx.request。
+    // 需要与服务端对齐时，只在 submitAgreement 成功之后异步同步一次（失败静默）。
+    this.policyVersion = PRIVACY_POLICY_SNAPSHOT.version;
+    const needReconsent = !!stored && !!stored.consentVersion && this.policyVersion !== stored.consentVersion;
     this.needReconsent = needReconsent;
     const decision = decideStartup({
       firstLaunch,
@@ -452,8 +453,33 @@ export class PrivacyGuard {
         scene,
         agreedAt: receipt.agreedAt || new Date().toISOString(),
       });
+      // 同意已经落库、上报已经完成；此后的服务端状态同步只用于对齐，失败不影响本地状态。
+      this.syncConsentStatusAfterAgreement();
     }
     return { ok: receipt.ok, consentId: receipt.consentId };
+  }
+
+  /**
+   * 同意成功后的服务端状态同步：fire-and-forget，不阻塞 UI，失败只记日志。
+   * 这是唯一的 consents/status 读取点，启动路径绝不调用。
+   */
+  private syncConsentStatusAfterAgreement(): void {
+    try {
+      void this.api
+        .getConsentStatus()
+        .then((status) => {
+          recordMetadataRead();
+          this.logger.info(
+            '同意后同步服务端状态：consented=' + (status.consented ? 'true' : 'false') +
+              ' version=' + status.currentPolicyVersion,
+          );
+        })
+        .catch((e) => {
+          this.logger.warn('同意后同步服务端状态失败（忽略）：' + String(e));
+        });
+    } catch (e) {
+      this.logger.warn('同意后同步服务端状态异常（忽略）：' + String(e));
+    }
   }
 
   /** 撤回授权（隐私设置页用）。 */

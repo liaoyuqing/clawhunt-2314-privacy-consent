@@ -3,13 +3,13 @@
   "checks": [
     {
       "path": "docs/checks/ac-states.log",
-      "bytes": 8520,
-      "lines": 48
+      "bytes": 8685,
+      "lines": 49
     },
     {
       "path": "docs/checks/ac-states.raw.log",
-      "bytes": 7141,
-      "lines": 43
+      "bytes": 8034,
+      "lines": 45
     },
     {
       "path": "docs/checks/build.log",
@@ -28,18 +28,13 @@
     },
     {
       "path": "docs/checks/e2e-transcript.log",
-      "bytes": 2121,
-      "lines": 22
+      "bytes": 2226,
+      "lines": 23
     },
     {
       "path": "docs/checks/e2e.log",
-      "bytes": 3863,
-      "lines": 49
-    },
-    {
-      "path": "docs/checks/evidence-run.log",
-      "bytes": 5809,
-      "lines": 47
+      "bytes": 5290,
+      "lines": 64
     },
     {
       "path": "docs/checks/real-device-prereq.log",
@@ -48,23 +43,23 @@
     },
     {
       "path": "docs/checks/screenshots.log",
-      "bytes": 5144,
+      "bytes": 5151,
       "lines": 39
     },
     {
       "path": "docs/checks/simulator-ac1-policy.log",
-      "bytes": 630,
-      "lines": 6
+      "bytes": 1004,
+      "lines": 31
     },
     {
       "path": "docs/checks/typecheck.log",
-      "bytes": 46,
-      "lines": 6
+      "bytes": 44,
+      "lines": 4
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 4507,
-      "lines": 65
+      "bytes": 6280,
+      "lines": 83
     }
   ],
   "screenshots": [

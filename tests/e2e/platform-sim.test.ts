@@ -10,6 +10,7 @@ import {
 } from "../../services/privacy-service";
 import type { PrivacyService } from "../../services/privacy-service";
 import { privacyDialogBus } from "../../utils/privacy-dialog-bus";
+import { CONSENT_STORAGE_KEY } from "../../utils/consent-store";
 import { getPublicActivities, getPublicFaqs, loadPublicActivities } from "../../utils/public-content";
 import { getPrivacyUsage, resetPrivacyUsage } from "../../utils/privacy-usage";
 import {
@@ -81,6 +82,13 @@ function freshPlatform(): FakePlatform {
 /** 用真实 services/privacy-service.ts 装配并按真实 app.ts 的启动顺序执行启动拦截。 */
 async function bootApp(scenario?: "first_launch" | "need_reconsent" | "granted"): Promise<PrivacyService> {
   if (scenario) platform.wx.setStorageSync(SCENARIO_KEY, scenario);
+  // 启动只读本地同意记录：need_reconsent 场景必须写入旧版本同意，不能依赖服务端状态。
+  if (scenario === "need_reconsent") {
+    platform.wx.setStorageSync(
+      CONSENT_STORAGE_KEY,
+      JSON.stringify({ consented: true, consentVersion: "2026.11.01", scene: "first_launch", agreedAt: "2026-11-01T00:00:00Z" }),
+    );
+  }
   const created = createPrivacyService();
   setPrivacyService(created);
   service = created;
@@ -195,6 +203,9 @@ describe("真实页面与真实服务在假平台上的确定性 E2E", () => {
     }
     expect(platform.toasts.filter((title) => title === "需要同意隐私授权后使用").length).toBe(gated.length);
     pass("AC2-03", "受限模式四个需授权入口逐个弹窗(activity_signup/activity_publish/scan_checkin/profile_center) 跳转=0");
+    // 从启动、受限浏览到四次入口弹窗，平台侧 wx.request 始终为 0。
+    expect(platform.requests).toEqual([]);
+    pass("AC2-03B", "受限流程至同意前 平台 wx.request=0（启动/浏览/四次弹窗均未发请求）");
 
     const agreed = home.goPublish();
     expect(privacyDialogBus.getState().request?.apiName).toBe("activity_publish");
@@ -416,4 +427,3 @@ function dataReferences(wxml: string): string[] {
   }
   return [...keys].sort();
 }
-

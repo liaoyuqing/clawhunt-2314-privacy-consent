@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearApiCallRecords, getCallsByUrl, PRIVACY_API } from "../api/privacy-transport";
+import { writeStoredConsent } from "../utils/consent-store";
 import { createHarness } from "./helpers/harness";
 import { installWxMock, uninstallWxMock, type WxMock } from "./helpers/wx-mock";
 
@@ -17,16 +18,20 @@ describe("AC4 版本更新：need_reconsent=true 时弹出「隐私指引已更�
 
   it("need_reconsent=true 时启动即进入版本更新授权页", async () => {
     const h = createHarness();
-    h.state.status.consented = true;
-    h.state.status.consentVersion = "2026.11.01";
-    h.state.status.currentPolicyVersion = "2026.12.01";
-    h.state.status.need_reconsent = true;
+    // 启动判定只读本地：写入旧版本同意记录即可触发 need_reconsent，不依赖服务端状态。
+    writeStoredConsent(h.store, {
+      consented: true,
+      consentVersion: "2026.11.01",
+      scene: "first_launch",
+      agreedAt: "2026-11-01T00:00:00Z",
+    });
 
     const decision = await h.guard.boot(wxMock.surface);
 
     expect(decision.action).toBe("consent-page");
     expect(decision.scene).toBe("version_update");
     expect(decision.reason).toBe("need_reconsent");
+    expect(getCallsByUrl(PRIVACY_API.consentStatus)).toHaveLength(0);
   });
 
   it("版本更新弹窗标题为「隐私指引已更新」且带变更摘要", async () => {

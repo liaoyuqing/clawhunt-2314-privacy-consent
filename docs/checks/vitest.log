@@ -3,38 +3,60 @@ $ npx vitest run
 
  RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
 
- ✓ tests/public-content-isolation.test.ts (11 tests) 18ms
- ✓ tests/startup-and-mock.test.ts (8 tests) 11ms
+ ✓ tests/public-content-source.test.ts (4 tests) 11ms
+ ✓ tests/public-content-isolation.test.ts (11 tests) 20ms
+ ✓ tests/startup-and-mock.test.ts (8 tests) 7ms
+ ✓ tests/ac4-version-update.test.ts (3 tests) 11ms
  ✓ tests/ac3-consent-report.test.ts (3 tests) 12ms
- ✓ tests/ac4-version-update.test.ts (3 tests) 12ms
- ✓ tests/official-callback-contract.test.ts (3 tests) 16ms
- ✓ tests/official-pending.test.ts (4 tests) 17ms
+ ✓ tests/official-pending.test.ts (4 tests) 15ms
+ ✓ tests/ac1-startup-guard.test.ts (4 tests) 13ms
+ ✓ tests/offline-consent-path.test.ts (5 tests) 16ms
+ ✓ tests/ac2-restricted-mode.test.ts (4 tests) 12ms
+ ✓ tests/ac5-privacy-guard.test.ts (6 tests) 18ms
  ✓ tests/safety-hardening.test.ts (6 tests) 16ms
- ✓ tests/reverse-control.test.ts (7 tests) 18ms
- ✓ tests/ac2-restricted-mode.test.ts (4 tests) 14ms
- ✓ tests/global-hook.test.ts (6 tests) 18ms
- ✓ tests/offline-consent-path.test.ts (5 tests) 19ms
- ✓ tests/ac5-privacy-guard.test.ts (6 tests) 19ms
- ✓ tests/ac1-startup-guard.test.ts (4 tests) 23ms
- ✓ tests/public-content-source.test.ts (4 tests) 13ms
- ✓ tests/home-blocked.test.ts (2 tests) 29ms
- ✓ tests/unload-settlement.test.ts (6 tests) 35ms
+ ✓ tests/reverse-control.test.ts (7 tests) 20ms
+ ✓ tests/global-hook.test.ts (6 tests) 15ms
+ ✓ tests/unload-settlement.test.ts (6 tests) 29ms
+ ✓ tests/official-callback-contract.test.ts (3 tests) 12ms
+ ✓ tests/home-blocked.test.ts (2 tests) 32ms
+ ✓ tests/startup-local-only.test.ts (5 tests) 61ms
+ ✓ tests/restricted-entry.test.ts (6 tests) 44ms
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC1/AC2 首启拦截 → 暂不同意 → 受限四入口逐个拦截 → 公开入口直通 → 同意后跳真实路由
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
- ✓ tests/restricted-flow.test.ts (6 tests) 46ms
- ✓ tests/restricted-entry.test.ts (6 tests) 44ms
+ ✓ tests/restricted-flow.test.ts (6 tests) 55ms
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC1/AC2 首启拦截 → 暂不同意 → 受限四入口逐个拦截 → 公开入口直通 → 同意后跳真实路由
 [privacy] wx.openPrivacyContract 打开成功
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC1/AC2 首启拦截 → 暂不同意 → 受限四入口逐个拦截 → 公开入口直通 → 同意后跳真实路由
+[privacy] 同意后同步服务端状态：consented=true version=2026.12.01
 
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3 真实授权页原生回调同意：first_launch 恰上报一次，重复回调不重复上报
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3 真实授权页原生回调同意：first_launch 恰上报一次，重复回调不重复上报
+[privacy] 同意后同步服务端状态：consented=true version=2026.12.01
+
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3/AC4 真实 privacy-service：first_launch 与 version_update 两场景互斥且各恰一次
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3/AC4 真实 privacy-service：first_launch 与 version_update 两场景互斥且各恰一次
+[privacy] 同意后同步服务端状态：consented=true version=2026.12.01
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3/AC4 真实 privacy-service：first_launch 与 version_update 两场景互斥且各恰一次
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"version_update","reason":"need_reconsent"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3/AC4 真实 privacy-service：first_launch 与 version_update 两场景互斥且各恰一次
+[privacy] 同意后同步服务端状态：consented=true version=2026.12.01
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] wx.onNeedPrivacyAuthorization 触发：api=chooseMedia trigger=api
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] 同意后同步服务端状态：consented=true version=2026.12.01
 
  ✓ tests/agree-double-channel.test.ts (4 tests) 112ms
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
@@ -43,22 +65,18 @@ stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平�
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
 [privacy] wx.onNeedPrivacyAuthorization 触发：api=chooseMedia trigger=api
 
-stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
-[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
-
-stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
-[privacy] wx.onNeedPrivacyAuthorization 触发：api=chooseMedia trigger=api
-
- ✓ tests/consent-store.test.ts (3 tests) 6ms
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC2 受限模式公开内容：真实页面与公开数据源提供 3 活动 + 3 FAQ，隐私接口/官方事件/原生执行全为 0
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
- ✓ tests/e2e/platform-sim.test.ts (6 tests) 171ms
- ✓ tests/consent-page-offline.test.ts (3 tests) 202ms
+ ✓ tests/consent-store.test.ts (3 tests) 12ms
+ ✓ tests/e2e/platform-sim.test.ts (6 tests) 154ms
+ ✓ tests/consent-page-offline.test.ts (3 tests) 209ms
 
- Test Files  22 passed (22)
-      Tests  110 passed (110)
-   Start at  05:21:14
-   Duration  2.60s (transform 41%, import 30%, tests 23%, worker 6%)
+ Test Files  23 passed (23)
+      Tests  115 passed (115)
+   Start at  05:56:53
+   Duration  2.77s (transform 34%, import 30%, tests 28%, worker 8%)
+stderr | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] 页面卸载未作答，按拒绝结算（fail-closed）：page-unload
 
 EXIT=0

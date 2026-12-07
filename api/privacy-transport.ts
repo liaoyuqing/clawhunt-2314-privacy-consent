@@ -1,5 +1,6 @@
 export const PRIVACY_API = {
   policyCurrent: '/api/mini/privacy/policy/current',
+  /** 仅允许在用户同意成功后同步读取；启动拦截只读本地存储，绝不调用本接口。 */
   consentStatus: '/api/mini/privacy/consents/status',
   consents: '/api/mini/privacy/consents',
 } as const;

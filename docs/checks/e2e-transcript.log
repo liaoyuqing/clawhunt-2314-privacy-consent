@@ -6,6 +6,7 @@ PASS AC1-05 真实授权页同意前 wx.request=0 指引摘要来自打包快照
 PASS AC2-01 真实授权页暂不同意 切换到受限列表 当前模式=restricted
 PASS AC2-02 受限模式公开入口 goActivityList/goFaq 直接跳真实路由且不弹窗
 PASS AC2-03 受限模式四个需授权入口逐个弹窗(activity_signup/activity_publish/scan_checkin/profile_center) 跳转=0
+PASS AC2-03B 受限流程至同意前 平台 wx.request=0（启动/浏览/四次弹窗均未发请求）
 PASS AC2-04 真实弹窗同意 跳转=/pages/activity/publish/index 上报=1 场景=on_demand 动作=agree
 PASS AC2-05 同意后其余需授权入口直接跳真实路由(报名/扫码/我的) 不再弹窗
 PASS AC3-01 真实授权页原生回调同意 上报=1 场景=first_launch 动作=agree 回首页

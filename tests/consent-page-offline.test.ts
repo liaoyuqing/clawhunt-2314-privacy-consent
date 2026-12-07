@@ -97,11 +97,15 @@ describe("授权页同意前零网络请求：只读打包快照", () => {
     await settle();
 
     const consents = getCallsByUrl(PRIVACY_API.consents);
+    const statusCalls = getCallsByUrl(PRIVACY_API.consentStatus);
     const policyCalls = getCallsByUrl(PRIVACY_API.policyCurrent);
     expect(consents).toHaveLength(1);
+    expect(statusCalls).toHaveLength(1);
     expect(policyCalls).toHaveLength(1);
     // 顺序断言：同意上报先发生，远端指引刷新在其后。
     expect(consents[0].seq).toBeLessThan(policyCalls[0].seq);
+    // 服务端同意状态只在同意成功之后同步，且同步发生在上报之后。
+    expect(consents[0].seq).toBeLessThan(statusCalls[0].seq);
     expect(page.data.settled).toBe(true);
     expect(page.data.agreed).toBe(true);
   });

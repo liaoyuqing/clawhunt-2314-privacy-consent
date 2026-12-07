@@ -1,7 +1,7 @@
 # 模拟器截图与录屏清单
 # 截图：微信开发者工具（基础库 3.18.2）模拟器 + miniprogram-automator 直连自动化端口取帧
 # 录屏：开发者工具窗口实录（ffmpeg gdigrab，25fps），画面含模拟器与页面路径栏
-# 重要声明：以下录屏是**微信开发者工具模拟器录屏，不是真机录屏**；真机录像由设备侧按 docs/real-device-recording-guide.md 录制后补入
+# 重要声明：模拟器录屏不是真机录屏；真机录像已补入 docs/screenshots/real-device/（见文末，录制与复现方法见 docs/real-device-recording-guide.md）
 # 本轮守卫工作模式：official（基础库提供官方 wx.onNeedPrivacyAuthorization，守卫不替换 wx 上的任何函数，只注册官方事件监听）
 
 ## 录屏（模拟器窗口实录）
