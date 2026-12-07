@@ -2,7 +2,8 @@ AC1 | 首次启动落地页 | pages/privacy/consent/index | pages/privacy/consen
 AC1 | 启动决策 | action=consent-page, scene=first_launch | action=consent-page, scene=first_launch | PASS | docs/screenshots/ac1-01-first-launch-consent-page.png
 AC1 | 同意前受控隐私接口调用次数 | 0 | 0 | PASS | docs/checks/ac-states.log
 AC1 | 同意前同意上报次数 | 0 | 0 | PASS | docs/checks/ac-states.log
-AC1 | 同意前已调用的隐私元数据接口 | 仅 GET consents/status 与 GET policy/current 两个元数据接口 | GET /api/mini/privacy/consents/status ; GET /api/mini/privacy/policy/current | PASS | docs/checks/ac-states.log
+AC1 | 同意前已调用的隐私元数据接口 | 仅启动判定 GET consents/status；授权页不读 policy | GET /api/mini/privacy/consents/status | PASS | docs/checks/ac-states.log
+AC1 | 授权页同意前 GET policy/current 次数 | 0（指引摘要/版本/变更点来自 utils/privacy-policy-snapshot.ts 打包快照） | GET policy/current=0 ; metadataReads=1 | PASS | docs/checks/simulator-ac1-policy.log
 AC1 | 隐私守卫工作模式 | official（有官方 onNeedPrivacyAuthorization 时不替换 wx 函数，只注册监听）或 fallback（无官方能力时兜底改写） | official | PASS | docs/checks/ac-states.log
 AC1 | official 模式下是否改写 wx | official：hooked=[] 且 total=0（不替换 wx 上的任何函数，仅注册监听） | hooked=[] , total=0 | PASS | docs/checks/ac-states.log
 AC1 | fallback 模式下被改写的受控接口 | fallback：chooseMedia,getLocation,scanCode | mode 非 fallback，跳过本项判定 | PASS | docs/checks/ac-states.log

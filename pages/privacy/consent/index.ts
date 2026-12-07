@@ -1,6 +1,7 @@
 import { getPrivacyService } from "../../../services/privacy-service";
 import { wxSurface } from "../../../utils/wx-surface";
 import { dialogOpenType, type ConsentScene } from "../../../utils/privacy-types";
+import { PRIVACY_POLICY_SNAPSHOT } from "../../../utils/privacy-policy-snapshot";
 
 Page({
   data: {
@@ -34,22 +35,17 @@ Page({
     const service = getPrivacyService();
     // 新一轮授权：重置同意闸门，保证 JS 路径与原生路径中先到的一个完成上报。
     service.guard.resetAgreementGate();
-    service.guard
-      .loadPolicy()
-      .then((policy) => {
-        this.setData({
-          policy: {
-            version: policy.version,
-            updatedAt: policy.updatedAt,
-            title: policy.title,
-            summary: policy.summary,
-          },
-          changeSummary: policy.changeSummary,
-        });
-      })
-      .catch((err) => {
-        service.logger.warn("指引摘要加载失败：" + String(err));
-      });
+    // 零请求渲染：同意前展示的摘要、版本与变更点全部来自仓库内打包快照。
+    // 这里不调用 guard.loadPolicy()，也没有任何 wx.request / HTTP。
+    this.setData({
+      policy: {
+        version: PRIVACY_POLICY_SNAPSHOT.version,
+        updatedAt: PRIVACY_POLICY_SNAPSHOT.updatedAt,
+        title: PRIVACY_POLICY_SNAPSHOT.title,
+        summary: PRIVACY_POLICY_SNAPSHOT.summary,
+      },
+      changeSummary: PRIVACY_POLICY_SNAPSHOT.changeSummary,
+    });
     void this.prepareAgreeButton();
   },
   /** 探测是否应绑定 open-type：能力可用 && wx.getPrivacySetting 返回 needAuthorization=true。 */
@@ -57,6 +53,16 @@ Page({
     const supported = typeof wx.canIUse === "function" && wx.canIUse("button.open-type.agreePrivacyAuthorization");
     const openType = await dialogOpenType(supported, wxSurface());
     this.setData({ openType });
+  },
+  /**
+   * 同意成功后才刷新远端最新指引：失败静默，只影响后续弹窗的摘要缓存，
+   * 不影响已经完成的同意流程，也不会阻塞跳转。
+   */
+  refreshPolicyAfterConsent() {
+    const service = getPrivacyService();
+    return service.guard.loadPolicy().catch((err) => {
+      service.logger.warn("同意后刷新指引失败（不影响已同意流程）：" + String(err));
+    });
   },
   /** 「查看完整指引」：打开微信隐私协议 + 跳转站内全文页。 */
   onOpenFullText() {
@@ -82,6 +88,7 @@ Page({
     }
     if (this.data.settled) return;
     this.setData({ settled: true, reported: true, awaitingNative: false });
+    if (result.ok) void this.refreshPolicyAfterConsent();
     this.onAgreeResult(result.ok);
   },
   /** 同意按钮点击：open-type 已绑定时登记等待原生事件，未绑定时由 JS 路径直接上报。 */

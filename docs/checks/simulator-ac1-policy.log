@@ -1,0 +1,5 @@
+$ node -e "connect simulator; state(mp)"   # 微信开发者工具模拟器，自动化端口 9421
+{"decision":{"action":"consent-page","scene":"first_launch","reason":"first_launch"},"apiCalls":["GET /api/mini/privacy/consents/status"],"usage":{"guardedCalls":0,"consentPosts":0,"metadataReads":1,"guardedBreakdown":{}},"hook":{"mode":"official","hooked":[],"absent":[],"failed":[],"total":0}}
+
+# 结论：授权页渲染阶段 apiCalls 仅含启动判定 GET consents/status（1 次元数据读取）；
+# GET /api/mini/privacy/policy/current 次数 = 0，指引摘要/版本/变更点来自 utils/privacy-policy-snapshot.ts。

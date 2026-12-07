@@ -69,7 +69,9 @@ async function resetStorage(mp, scenario) {
   row('AC1', '启动决策', 'action=consent-page, scene=first_launch', 'action=' + ac1State.decision.action + ', scene=' + ac1State.decision.scene, ac1State.decision.action === 'consent-page' && ac1State.decision.scene === 'first_launch', 'docs/screenshots/ac1-01-first-launch-consent-page.png');
   row('AC1', '同意前受控隐私接口调用次数', '0', String(ac1State.usage.guardedCalls), ac1State.usage.guardedCalls === 0, 'docs/checks/ac-states.log');
   row('AC1', '同意前同意上报次数', '0', String(ac1State.usage.consentPosts), ac1State.usage.consentPosts === 0, 'docs/checks/ac-states.log');
-  row('AC1', '同意前已调用的隐私元数据接口', '仅 GET consents/status 与 GET policy/current 两个元数据接口', ac1State.apiCalls.join(' ; '), ac1State.apiCalls.length === 2 && ac1State.apiCalls.every(function (u) { return u.indexOf('GET ') === 0; }), 'docs/checks/ac-states.log');
+  row('AC1', '同意前已调用的隐私元数据接口', '仅启动判定 GET consents/status；授权页不读 policy', ac1State.apiCalls.join(' ; '), ac1State.apiCalls.length === 1 && ac1State.apiCalls[0].indexOf('GET ') === 0 && ac1State.apiCalls[0].indexOf('/consents/status') >= 0, 'docs/checks/ac-states.log');
+  var policyReads = ac1State.apiCalls.filter(function (u) { return u.indexOf('/privacy/policy/current') >= 0; }).length;
+  row('AC1', '授权页同意前 GET policy/current 次数', '0（指引摘要/版本/变更点来自 utils/privacy-policy-snapshot.ts 打包快照）', 'GET policy/current=' + policyReads, policyReads === 0, 'docs/checks/consent-page-offline.log');
   var mode = String(ac1State.hook.mode);
   var hookedList = (ac1State.hook.hooked || []).slice().sort().join(',');
   row('AC1', '隐私守卫工作模式', 'official（有官方 onNeedPrivacyAuthorization 时不替换 wx 函数，只注册监听）或 fallback（无官方能力时兜底改写）', mode, mode === 'official' || mode === 'fallback', 'docs/checks/ac-states.log');
@@ -211,6 +213,11 @@ async function resetStorage(mp, scenario) {
   await refresh();
   mp = await connect();
   await sleep(2500);
+  // 兜底：模拟器可能保留了上一次的页面栈；启动决策已判 consent-page 时显式打开授权页。
+  if ((await stack(mp)).indexOf('pages/privacy/consent/index') < 0) {
+    await mp.callWxMethod('reLaunch', { url: '/pages/privacy/consent/index?scene=first_launch' });
+    await sleep(2500);
+  }
   await shot(mp, 'ac3-01-consent-page-before-agree.png');
   const ac3Agree = await findByClass(await (await mp.currentPage()).$$('*'), 'agree-btn');
   console.log('AC3_AGREE_BTN_FOUND ' + !!ac3Agree);

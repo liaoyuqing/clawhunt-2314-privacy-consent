@@ -2,6 +2,7 @@ PASS AC1-01 真实 privacy-service 装配 工作模式=official 官方事件注�
 PASS AC1-02 真实启动拦截 决策=consent-page 场景=first_launch 原因=need_authorization
 PASS AC1-03 真实首页 onLoad 先 reLaunch 授权页 onShow 现读守卫=restricted 且 booting 仍为 true
 PASS AC1-04 真实授权页 data：指引=2026.12.01 变更摘要=3 条 open-type=agreePrivacyAuthorization 完整指引=1 次
+PASS AC1-05 真实授权页同意前 wx.request=0 指引摘要来自打包快照 2026.12.01 变更摘要=3 条
 PASS AC2-01 真实授权页暂不同意 切换到受限列表 当前模式=restricted
 PASS AC2-02 受限模式公开入口 goActivityList/goFaq 直接跳真实路由且不弹窗
 PASS AC2-03 受限模式四个需授权入口逐个弹窗(activity_signup/activity_publish/scan_checkin/profile_center) 跳转=0

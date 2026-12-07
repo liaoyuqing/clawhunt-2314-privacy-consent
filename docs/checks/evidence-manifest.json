@@ -3,18 +3,23 @@
   "checks": [
     {
       "path": "docs/checks/ac-states.log",
-      "bytes": 8210,
-      "lines": 47
+      "bytes": 8520,
+      "lines": 48
     },
     {
       "path": "docs/checks/ac-states.raw.log",
-      "bytes": 6959,
-      "lines": 42
+      "bytes": 7141,
+      "lines": 43
     },
     {
       "path": "docs/checks/build.log",
       "bytes": 111,
       "lines": 6
+    },
+    {
+      "path": "docs/checks/consent-page-offline.log",
+      "bytes": 323,
+      "lines": 14
     },
     {
       "path": "docs/checks/e2e-determinism.log",
@@ -23,8 +28,8 @@
     },
     {
       "path": "docs/checks/e2e-transcript.log",
-      "bytes": 2010,
-      "lines": 21
+      "bytes": 2121,
+      "lines": 22
     },
     {
       "path": "docs/checks/e2e.log",
@@ -33,8 +38,8 @@
     },
     {
       "path": "docs/checks/evidence-run.log",
-      "bytes": 5630,
-      "lines": 46
+      "bytes": 5809,
+      "lines": 47
     },
     {
       "path": "docs/checks/real-device-prereq.log",
@@ -47,14 +52,19 @@
       "lines": 39
     },
     {
+      "path": "docs/checks/simulator-ac1-policy.log",
+      "bytes": 630,
+      "lines": 6
+    },
+    {
       "path": "docs/checks/typecheck.log",
-      "bytes": 126,
-      "lines": 8
+      "bytes": 46,
+      "lines": 6
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 4450,
-      "lines": 64
+      "bytes": 4507,
+      "lines": 65
     }
   ],
   "screenshots": [

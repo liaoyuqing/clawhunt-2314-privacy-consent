@@ -15,6 +15,7 @@ import {
 } from './privacy-hook';
 import { recordConsentPost, recordGuardedCall, recordMetadataRead } from './privacy-usage';
 import { decideStartup } from './privacy-startup';
+import { PRIVACY_POLICY_SNAPSHOT } from './privacy-policy-snapshot';
 import type {
   ConsentScene,
   DialogDecision,
@@ -235,6 +236,10 @@ export class PrivacyGuard {
     this.bus = options.dialogBus || privacyDialogBus;
     this.nativeConfirmDelayMs = options.nativeConfirmDelayMs === undefined ? 1200 : options.nativeConfirmDelayMs;
     this.timers = options.timers || defaultTimers;
+    // 离线兜底：弹窗摘要先用打包快照，保证任何页面的授权弹窗在未联网时也有内容。
+    // 远端最新指引只在用户同意后由授权页刷新，绝不参与同意前的渲染。
+    this.policySummary = PRIVACY_POLICY_SNAPSHOT.summary;
+    this.changeSummary = PRIVACY_POLICY_SNAPSHOT.changeSummary.slice();
   }
 
   /**

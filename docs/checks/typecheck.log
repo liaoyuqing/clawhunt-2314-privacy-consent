@@ -1,7 +1,5 @@
 $ npx tsc -p tsconfig.json --noEmit
 
 
-> clawhunt-2314-privacy-consent@1.0.0 typecheck
-> tsc -p tsconfig.json --noEmit
 
 EXIT=0

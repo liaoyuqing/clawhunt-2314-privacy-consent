@@ -49,6 +49,7 @@ utils/
   privacy-guard.ts         隐私守卫：启动拦截 / 弹窗决策 / 受控接口放行
   privacy-hook.ts          受控隐私接口的兜底改写（仅在无官方事件时启用；保存原生实现 → 可还原）
   privacy-startup.ts       启动决策纯函数（need_reconsent 优先）
+  privacy-policy-snapshot.ts 授权页打包快照（同意前零请求渲染的指引摘要/版本/变更点/全文）
   privacy-dialog-bus.ts    授权弹窗总线（guard ↔ 弹窗组件）
   restricted-routes.ts     受限模式路由表
   consent-store.ts         同意状态本地存储
@@ -182,12 +183,19 @@ npm run e2e:vitest  # 只跑一遍（不写确定性记录）
 - 同意按钮双通道：`bindtap` 与 `bindagreeprivacyauthorization` 都收敛到同一个幂等的 `completeAgree(buttonId, source)`，
   `settled` 标记保证一轮授权只结算一次、只上报一次。未绑定 `open-type` 时点按即由 JS 路径完成同意；
   已绑定且确实需要授权时，JS 只登记等待，把结算让给原生回调，避免用户在微信隐私弹窗里点「拒绝」却被 JS 当成同意。
+- 授权页同意前**零网络请求**是结构性保证：`pages/privacy/consent/index.ts` 与 `pages/privacy/full/index.ts`
+  只读 `utils/privacy-policy-snapshot.ts` 里打包的常量，`onLoad` 不调用 `guard.loadPolicy()`，也不发 `wx.request`。
+  远端 `GET /api/mini/privacy/policy/current` 只在用户点「同意并继续」且上报成功后由
+  `refreshPolicyAfterConsent()` 刷新一次，失败静默、不阻塞跳转；同意前任何页面都拿不到这条请求。
+  该事实由 `tests/consent-page-offline.test.ts`（授权页与全文页 `getApiCallRecords()===0`、同意后
+  consents 的 `seq` 小于 policyCurrent 的 `seq`）与 `tests/e2e/platform-sim.test.ts` 的 AC1-05
+  （`platform.requests.length===0`）覆盖。
 
 ## 隐私接口与业务接口
 
 | 用途 | 方法 | 路径 |
 | --- | --- | --- |
-| 指引摘要 | GET | `/api/mini/privacy/policy/current` |
+| 指引摘要（仅同意后刷新；授权页读打包快照） | GET | `/api/mini/privacy/policy/current` |
 | 同意状态 | GET | `/api/mini/privacy/consents/status` |
 | 上报同意 | POST | `/api/mini/privacy/consents`（`action=agree`、`scene=first_launch` / `version_update` / `on_demand`） |
 
@@ -238,8 +246,10 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（21 个测试文件 / 107 个用例全绿，退出码 0）；
-- `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（20 行 PASS，`npm run e2e` 复算，跑两遍逐字节一致）；
+- `docs/checks/vitest.log`：单元测试实跑输出（22 个测试文件 / 110 个用例全绿，退出码 0）；
+- `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（21 行 PASS，`npm run e2e` 复算，跑两遍逐字节一致）；
+- `docs/checks/consent-page-offline.log`：授权页零请求用例的实跑输出（3 个用例全绿，退出码 0）；
+- `docs/checks/simulator-ac1-policy.log`：微信开发者工具模拟器里读到的启动后 API 记录（仅 `GET consents/status` 1 次，`GET policy/current` 0 次）；
 - `docs/checks/e2e-determinism.log` / `docs/checks/e2e.log`：两遍 transcript 的 sha256（`identical=true`）与第一遍完整输出；
 - `tests/e2e/platform-sim.test.ts`：只替换 `wx` 全局，直接加载真实授权页 / 首页 / 活动列表页 / FAQ 页 / 发布页 / 弹窗组件 / `services/privacy-service.ts` / `utils/privacy-guard.ts` 的平台级 E2E（6 个用例）；
 - `tests/unload-settlement.test.ts`：卸载结算与同意竞态用例（用户已点同意后上报未决期间卸载 → 官方结算恰一次 agree 不降级；未作答卸载 → 恰一次 disagree、原生 0 次、原调用 fail；官方事件日志白名单脱敏；页面卸载日志的 buttonId 经 `safeId` 净化，路径穿越 / 超长值只留 `unknown`；**兜底模式弹窗后卸载 → 平台结算 0 次、`getNativeResolutions()` 为空、弹窗以 `cancelled` 结算、原调用由守卫自己的拒绝路径 fail、后续调用仍重新弹窗**）；
@@ -251,6 +261,7 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 - `tests/official-callback-contract.test.ts`：official 回调契约用例（官方双参数签名、只回传 { event, buttonId }、从不返回 Promise）；
 - `tests/official-pending.test.ts`：official 模式事件只挂起（推进 10 秒不 resolve）、`dispose()` 遇到仍挂起的官方 `resolve` 时按拒绝结算（恰 1 次 `{ event: 'disagree', buttonId }`、原调用收到 fail、从不 agree、pending 清空、重复 dispose 幂等）、用户点「暂不同意」恰一次 disagree、已同意时 `ensureConsent` 直接放行的用例；
 - `tests/agree-double-channel.test.ts`：`dialogOpenType` 双条件判定（能力 / needAuthorization / fail / throw）、只点按钮、只收原生回调、双通道同时到达三种情况下只结算并上报一次的用例；
+- `tests/consent-page-offline.test.ts`：授权页与站内全文页同意前 `getApiCallRecords()===0`、摘要/版本/变更点来自打包快照；同意后 `consents` 上报的 `seq` 小于 `policyCurrent` 刷新的 `seq` 的顺序用例；
 - `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
 - `docs/checks/build.log`：TDesign 组件构建实跑输出（`node scripts/copy-tdesign.mjs`，退出码 0）；
 - `docs/checks/ac-states.log`：每条 AC 的状态项、期望值、实测值与判定（纯文本，可直接核对，字段：AC / 状态项 / 期望值 / 实测值 / 判定 / 证据文件）；

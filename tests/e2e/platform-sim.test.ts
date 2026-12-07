@@ -145,6 +145,8 @@ describe("真实页面与真实服务在假平台上的确定性 E2E", () => {
     const consent = newPage(consentConfig);
     consent.onLoad({ scene: "first_launch" });
     await flush();
+    // 结构性保证：授权页只读打包快照，同意前没有任何 wx.request。
+    expect(platform.requests).toEqual([]);
     if (typeof consent.onShow === "function") consent.onShow();
     const policy = consent.data.policy as { version: string };
     expect(consent.data.scene).toBe("first_launch");
@@ -156,6 +158,7 @@ describe("真实页面与真实服务在假平台上的确定性 E2E", () => {
     expect(platform.contractOpens.length).toBe(1);
     expect(platform.navigations).toContain("/pages/privacy/full/index");
     pass("AC1-04", "真实授权页 data：指引=2026.12.01 变更摘要=3 条 open-type=agreePrivacyAuthorization 完整指引=1 次");
+    pass("AC1-05", "真实授权页同意前 wx.request=0 指引摘要来自打包快照 2026.12.01 变更摘要=3 条");
 
     consent.onDecline();
     expect(platform.relaunches).toEqual([

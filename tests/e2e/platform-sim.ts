@@ -28,7 +28,18 @@ export type PrivacyResolve = (arg: { event: string; buttonId: string }) => void;
 
 export type NeedPrivacyHandler = (resolve: PrivacyResolve, event: PlatformEvent) => void;
 
+export interface PlatformRequestOptions {
+  url: string;
+  method?: string;
+  data?: unknown;
+  success?: (res: { data: unknown; statusCode: number }) => void;
+  fail?: (err: { errMsg: string }) => void;
+  complete?: () => void;
+}
+
 export interface PlatformWx extends WxPrivacySurface {
+  /** 零请求断言的探针：授权页在同意前调用它即视为联网。 */
+  request(opts: PlatformRequestOptions): void;
   chooseMedia(opts: PlatformCallOptions): void;
   getPhoneNumber(opts: PlatformCallOptions): void;
   navigateTo(opts: { url: string }): void;
@@ -48,6 +59,8 @@ export interface FakePlatform {
   navigations: string[];
   relaunches: string[];
   contractOpens: string[];
+  /** 所有 wx.request 调用：AC1 断言同意前恒为空。 */
+  requests: Array<{ url: string; method: string }>;
   settings: { needAuthorization: boolean };
   setNeedAuthorization(value: boolean): void;
   /** 假平台的本地存储快照（createWxStore 读写的就是它）。 */
@@ -81,6 +94,7 @@ export function createFakePlatform(): FakePlatform {
   const navigations: string[] = [];
   const relaunches: string[] = [];
   const contractOpens: string[] = [];
+  const requests: Array<{ url: string; method: string }> = [];
   const settings = { needAuthorization: true };
   // 假平台只提供平台能力：本地存储按 wx.setStorageSync / getStorageSync 的真实语义工作。
   const storage = new Map<string, string>();
@@ -149,6 +163,11 @@ export function createFakePlatform(): FakePlatform {
       if (opts && opts.success) opts.success({});
     },
     canIUse: (schema) => schema === "button.open-type.agreePrivacyAuthorization",
+    request: (opts) => {
+      requests.push({ url: opts.url, method: opts.method || "GET" });
+      if (opts.success) opts.success({ data: null, statusCode: 200 });
+      if (opts.complete) opts.complete();
+    },
     chooseMedia: (opts) => request("chooseMedia", opts),
     getPhoneNumber: (opts) => request("getPhoneNumber", opts),
     navigateTo: (opts) => {
@@ -176,6 +195,7 @@ export function createFakePlatform(): FakePlatform {
     navigations,
     relaunches,
     contractOpens,
+    requests,
     settings,
     storage,
     setNeedAuthorization: (value: boolean) => {
