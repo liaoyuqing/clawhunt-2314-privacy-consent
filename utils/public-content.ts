@@ -1,12 +1,15 @@
+import { readPublicActivities, readPublicFaqs } from './public-content-source';
+
 /**
- * 公开内容的本地 mock 数据源：与隐私接口完全无关。
- * 首页、活动列表页与 FAQ 页共用这份数据，用来证明「受限模式下被挡住的只是隐私接口，公开内容照常加载」。
+ * 公开内容的读取层：数据源与隐私接口完全无关。
+ * 默认数据源是本仓库的本地 fixture，运行时可由 setPublicContentSource 换成公开接口适配器；
+ * 首页、活动列表页与 FAQ 页共用这一读取层，用来证明「受限模式下被挡住的只是隐私接口，公开内容照常加载」。
  *
  * 隔离约定的两个方向都封死：
  * - 常量侧：PUBLIC_ACTIVITIES / PUBLIC_FAQS 用 deepFreeze 逐层冻结（数组本身、每个元素、
  *   元素里的嵌套对象与嵌套数组），任何改写常量的尝试在严格模式下都会抛 TypeError；
  * - 读取侧：getPublicActivities / getPublicFaqs / loadPublicActivities 一律返回 deepClone 的深拷贝，
- *   调用方（页面 / UI）拿到的每一层都是新对象，改自己手里的返回值既不会污染内存里的常量，
+ *   调用方（页面 / UI）拿到的每一层都是新对象，改自己手里的返回值既不会污染数据源，
  *   也不会影响下一次读取。
  */
 
@@ -25,7 +28,7 @@ export interface PublicActivity {
   meta?: PublicContentMeta;
 }
 
-/** 常见问题：与隐私接口无关的编译期常量，受限模式下同样可读。 */
+/** 常见问题：与隐私接口无关，默认 fixture 与注入源都可承载，受限模式下同样可读。 */
 export interface PublicFaq {
   q: string;
   a: string;
@@ -160,20 +163,23 @@ export const PUBLIC_FAQS: PublicFaq[] = deepFreeze<PublicFaq[]>([
 ]);
 
 /**
- * 同步读取公开活动列表：纯函数，返回冻结常量的深拷贝。
+ * 同步读取公开活动列表：先按 `utils/public-content-source.ts` 的数据源取数，
+ * 再统一深拷贝。
  *
- * 不读本地存储、不发 wx.request、不碰任何受控隐私接口
- * （chooseMedia / getPhoneNumber / scanCode / getLocation），连隐私状态都不读，
- * 因此「暂不同意 → 受限模式」下调用它得到的永远是完整列表。
- * 返回值与常量、与其它调用之间没有任何共享引用：页面改自己的副本不会污染常量。
+ * 默认数据源是本仓库的 fixture（全仓库都是 mock 数据）；运行时可由
+ * `setPublicContentSource` 换成公开接口适配器。无论哪个源，这里都不读本地存储、
+ * 不发 wx.request、不碰任何受控隐私接口（chooseMedia / getPhoneNumber /
+ * scanCode / getLocation），也不读隐私状态，因此「暂不同意 → 受限模式」下仍可取数。
+ * 注入源抛错时数据源层 fail-closed 返回空数组，页面据此显示空态。
+ * 返回值与源、与其它调用之间没有共享引用：页面改自己的副本不会污染源。
  */
 export function getPublicActivities(): PublicActivity[] {
-  return deepClone(PUBLIC_ACTIVITIES);
+  return deepClone(readPublicActivities());
 }
 
-/** 同步读取常见问题：同样是纯函数，返回冻结常量的深拷贝。 */
+/** 同步读取常见问题：与活动同一数据源规则，返回深拷贝。 */
 export function getPublicFaqs(): PublicFaq[] {
-  return deepClone(PUBLIC_FAQS);
+  return deepClone(readPublicFaqs());
 }
 
 /**

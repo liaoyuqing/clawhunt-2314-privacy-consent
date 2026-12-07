@@ -16,7 +16,7 @@ AC2 | 暂不同意后落地页 | pages/activity/list/index | pages/activity/list
 AC2 | 受限模式标识 | restricted=true | restricted=true | PASS | docs/screenshots/ac2-01-restricted-activity-list.png
 AC2 | 受限模式可浏览的活动条数 | 3 | 3 | PASS | docs/screenshots/ac2-01-restricted-activity-list.png
 AC2 | 受限模式可浏览常见问题 | pages/faq/index 在页面栈中 | pages/activity/list/index,pages/faq/index | PASS | docs/screenshots/ac2-02-restricted-faq.png
-AC2 | 受限模式浏览公开内容不触达隐私接口 | 活动列表与 FAQ 由本地编译期常量提供：隐私业务接口 0 次、官方隐私事件 0 次、原生实现执行 0 次 | tests/e2e/platform-sim.test.ts 断言 getPublicActivities()/getPublicFaqs() 各 3 条、activity/list 与 faq 页 data 各 3 条、countApiCalls(policy/status/consents)=0、platform.events=0、platform.natives=0；tests/unload-settlement.test.ts 与 official-pending 覆盖守卫结算 | COVERED | docs/checks/vitest.log
+AC2 | 受限模式浏览公开内容不触达隐私接口 | 活动列表与 FAQ 由公开内容数据源提供（默认本地 fixture，可注入适配器）：隐私业务接口 0 次、官方隐私事件 0 次、原生实现执行 0 次 | tests/e2e/platform-sim.test.ts 断言 getPublicActivities()/getPublicFaqs() 各 3 条、activity/list 与 faq 页 data 各 3 条、countApiCalls(policy/status/consents)=0、platform.events=0、platform.natives=0；tests/unload-settlement.test.ts 与 official-pending 覆盖守卫结算 | COVERED | docs/checks/vitest.log
 AC2 | 报名时再次弹出授权弹窗 | 停留在受限列表且弹出授权弹窗（同意/暂不同意/触发接口均存在） | stack=pages/activity/list/index ; onList=true ; dialogShown=true | PASS | docs/screenshots/ac2-03-reconsent-dialog-on-signup.png
 AC2 | 授权弹窗按钮与触发接口 | 同意并继续 / 暂不同意 / 触发接口 activity_signup:A1 / 指引版本 2026.12.01 | 同意并继续 ; 暂不同意 ; 触发接口：activity_signup:A1 ; 指引版本：2026.12.01 | PASS | docs/screenshots/ac2-03-reconsent-dialog-on-signup.png
 AC2 | 受限模式下首页需授权入口 | pages/index/index 且 mode=restricted | stack=pages/index/index ; mode=restricted ; privacyStatus=未授权（受限模式） | PASS | docs/screenshots/ac2-04-restricted-home-entries.png

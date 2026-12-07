@@ -5,6 +5,10 @@
       你尚未同意隐私指引，当前仅可浏览公开活动列表与常见问题。点击「立即报名」会重新弹出授权弹窗。
     </view>
   </view>
+  <view class="card" wx:if="{{!activities.length}}">
+    <view class="card-title">暂无公开活动</view>
+    <view class="card-body">公开数据源暂不可用，稍后再试。</view>
+  </view>
   <view class="card" wx:for="{{activities}}" wx:key="id">
     <view class="card-title">{{item.title}}</view>
     <view class="card-body">{{item.date}} · {{item.city}}</view>

@@ -53,7 +53,8 @@ utils/
   restricted-routes.ts     受限模式路由表
   consent-store.ts         同意状态本地存储
   privacy-usage.ts         运行时计数器（受控接口调用次数、同意上报次数）
-  public-content.ts        公开活动 / 常见问题的编译期常量与纯函数（不读存储、不碰隐私接口，受限模式照常加载）
+  public-content.ts        公开活动 / 常见问题的读取与深拷贝（默认本地 fixture，可注入公开源；不碰隐私接口）
+  public-content-source.ts 公开内容数据源注册表（setPublicContentSource 注入 / 置空还原，只取数不请求）
   wx-surface.ts            全局 wx → 守卫接口的适配层（仅转发运行环境真实存在的官方方法）
 
 tools/check-real-device-prereq.mjs 真机录屏前置条件自检（输出 docs/checks/real-device-prereq.log）
@@ -129,7 +130,7 @@ npm run e2e:vitest  # 只跑一遍（不写确定性记录）
 | --- | --- | --- |
 | 授权页 | `pages/privacy/consent/index`（真实 `Page()` 配置，执行 `onLoad` / `onShow`） | 页面 `data`（scene / versionUpdate / policy / changeSummary / openType）、`wx.openPrivacyContract`、`wx.reLaunch` |
 | 首页受限四入口 | `pages/index/index`（真实 `goActivityList` / `goFaq` / `goSignup` / `goPublish` / `goScan` / `goProfile`） | 未同意只弹窗且 `navigateTo=0`；同意后 `navigateTo` 到真实路由 |
-| 受限模式公开内容 | `utils/public-content.ts`（真实 `loadPublicActivities` / `getPublicActivities` / `getPublicFaqs`）+ `pages/activity/list/index` + `pages/faq/index` | 活动 3 条 / FAQ 3 条；隐私业务接口 0 次、官方事件 0 次、原生实现 0 次 |
+| 受限模式公开内容 | `utils/public-content-source.ts`（可注入数据源，默认 fixture）+ `utils/public-content.ts`（`getPublicActivities` / `getPublicFaqs` 深拷贝）+ `pages/activity/list/index` + `pages/faq/index` | 活动 3 条 / FAQ 3 条；隐私业务接口 0 次、官方事件 0 次、原生实现 0 次 |
 | 启动与上报 | `services/privacy-service.ts`（真实 `createPrivacyService` / `bootPrivacyService` / `currentAccessMode` / `setPrivacyService`） | `privacyMode=official`、启动决策、`mockState.consents` 里 first_launch 与 version_update 互斥且各恰 1 次 |
 | 受控接口拦截与放行 | `utils/privacy-guard.ts`（真实 `ensureConsent`）+ `pages/activity/publish/index`（真实 `onTrigger`） | 调用前先出官方事件、原生实现 0 次；同意后 1 次；`dispose()` 按拒绝结算、原调用 fail |
 | 视图绑定 | 3 个页面 + `components/privacy-dialog/privacy-dialog` 的真实 WXML | `bindtap` / `bindagreeprivacyauthorization` 等处理函数全部命中页面/组件真实方法；mustache 顶层字段全部命中真实 `data` |
@@ -229,20 +230,21 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 | `pages/activity/publish/index` | 需重新授权 | 发布动态需要相册与摄像头 |
 | `pages/scan/index` | 需重新授权 | 扫码签到需要摄像头与位置 |
 
-**「暂不同意」不等于什么都用不了**：受限模式下活动列表与 FAQ 的数据来自 `utils/public-content.ts` 里的编译期常量，`loadPublicActivities()` / `getPublicActivities()` / `getPublicFaqs()` 都是纯函数（只深拷贝本地常量，不读本地存储、不发 `wx.request`、不碰 `chooseMedia` / `getPhoneNumber` / `scanCode` / `getLocation`），所以浏览公开内容时隐私业务接口调用 0 次、官方隐私事件 0 次、原生实现执行 0 次；只有报名 / 发布 / 扫码 / 我的这些需要登录或隐私能力的入口才会重新弹授权窗。该事实由 `tests/e2e/platform-sim.test.ts` 的 AC2-06（真实 `pages/activity/list/index` 与 `pages/faq/index` 的 `data` 各 3 条，且 `countApiCalls` 三个 URL 均为 0、`platform.events` / `platform.natives` 均为空）与 `tests/restricted-flow.test.ts` 覆盖。
+**「暂不同意」不等于什么都用不了**：受限模式下活动列表与 FAQ 的数据经 `utils/public-content-source.ts` 读取——默认是本仓库的 `PUBLIC_ACTIVITIES` / `PUBLIC_FAQS` fixture，运行时可由 `setPublicContentSource` 注入公开接口适配器（适配器由调用方提供，本仓库不硬编码后端地址、不发 `wx.request`）。`getPublicActivities()` / `getPublicFaqs()` 只读当前数据源并深拷贝，不读本地存储、不碰 `chooseMedia` / `getPhoneNumber` / `scanCode` / `getLocation`，所以浏览公开内容时隐私业务接口调用 0 次、官方隐私事件 0 次、原生实现执行 0 次；只有报名 / 发布 / 扫码 / 我的这些需要登录或隐私能力的入口才会重新弹授权窗。注入的数据源抛错时读取返回空数组（fail-closed，不展示未验证数据、不让页面崩），首页 / 活动列表 / FAQ 显示「暂无公开活动」类空态。该事实由 `tests/e2e/platform-sim.test.ts` 的 AC2-06（真实 `pages/activity/list/index` 与 `pages/faq/index` 的 `data` 各 3 条，且 `countApiCalls` 三个 URL 均为 0、`platform.events` / `platform.natives` 均为空）、`tests/public-content-source.test.ts` 与 `tests/restricted-flow.test.ts` 覆盖。
 
-**公开内容不会被页面改坏（深拷贝 + 冻结常量）**：`getPublicActivities()` / `getPublicFaqs()` / `loadPublicActivities()` 返回的是 `deepClone` 的**深拷贝**——数组、每个元素、元素里的 `meta.tags` 都是新建对象，与内存常量、与其它调用之间没有任何共享引用；而 `PUBLIC_ACTIVITIES` / `PUBLIC_FAQS` 由 `deepFreeze` **逐层冻结**（数组本身、每个元素、嵌套对象与嵌套数组全部 `Object.freeze`）。所以页面 / UI 改自己手里的副本不会污染常量、也不影响下一次读取；任何直接写常量的代码在严格模式下会立刻抛 `TypeError`。该事实由 `tests/public-content-isolation.test.ts` 的 11 条用例覆盖（①② 引用隔离与改副本不污染常量、③ 写常量抛 `TypeError`、④ FAQ 同理、⑤ `loadPublicActivities` 返回同样是副本、⑥ structuredClone 不可用时回退、⑦ structuredClone 抛错时回退、⑧ 真实常量再次 deepFreeze 不抛错且逐层冻结、⑨ 回退深拷贝对自引用与共享引用不栈溢出、⑩ `deepFreeze` 对自引用不抛错且可重复调用）。
+**公开内容不会被页面改坏（深拷贝 + 冻结常量）**：`getPublicActivities()` / `getPublicFaqs()` / `loadPublicActivities()` 返回的是 `deepClone` 的**深拷贝**——无论数据来自默认 fixture 还是注入的公开源，数组、每个元素、元素里的 `meta.tags` 都是新建对象，与源数据、与其它调用之间没有任何共享引用；而 `PUBLIC_ACTIVITIES` / `PUBLIC_FAQS` 由 `deepFreeze` **逐层冻结**（数组本身、每个元素、嵌套对象与嵌套数组全部 `Object.freeze`）。所以页面 / UI 改自己手里的副本不会污染源、也不影响下一次读取；任何直接写常量的代码在严格模式下会立刻抛 `TypeError`。该事实由 `tests/public-content-isolation.test.ts` 的 11 条用例与 `tests/public-content-source.test.ts` 的 4 条用例覆盖（①② 引用隔离与改副本不污染常量、③ 写常量抛 `TypeError`、④ FAQ 同理、⑤ `loadPublicActivities` 返回同样是副本、⑥ structuredClone 不可用时回退、⑦ structuredClone 抛错时回退、⑧ 真实常量再次 deepFreeze 不抛错且逐层冻结、⑨ 回退深拷贝对自引用与共享引用不栈溢出、⑩ `deepFreeze` 对自引用不抛错且可重复调用；数据源用例覆盖注入源深拷贝、注入源抛错 fail-closed 返回空数组、置空还原 fixture、FAQ 同源）。
 
-`deepClone` **优先使用运行时 `structuredClone`**（正确处理内建类型与循环引用），仅在运行时不提供或调用抛错时回退到手写递归；本文件的常量是字面量、**没有循环引用**，因此回退路径只覆盖数组 / 普通对象 / 原始值。`deepFreeze` 仍是手写递归，只用于这两份无环常量；若将来把图结构传进来，必须先做环检测（如 `WeakSet`），不能直接复用。
+`deepClone` **优先使用运行时 `structuredClone`**（正确处理内建类型与循环引用），仅在运行时不提供或调用抛错时回退到手写递归；回退路径用 `WeakMap<object, unknown>` 记录已访问对象，自引用与共享引用返回副本而不是栈溢出。`deepFreeze` 是手写递归并用 `WeakSet<object>` 做环检测，可安全处理自引用且可重复调用；本文件的两份常量本身无环，环检测是防御性覆盖。
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（20 个测试文件 / 103 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（21 个测试文件 / 107 个用例全绿，退出码 0）；
 - `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（20 行 PASS，`npm run e2e` 复算，跑两遍逐字节一致）；
 - `docs/checks/e2e-determinism.log` / `docs/checks/e2e.log`：两遍 transcript 的 sha256（`identical=true`）与第一遍完整输出；
 - `tests/e2e/platform-sim.test.ts`：只替换 `wx` 全局，直接加载真实授权页 / 首页 / 活动列表页 / FAQ 页 / 发布页 / 弹窗组件 / `services/privacy-service.ts` / `utils/privacy-guard.ts` 的平台级 E2E（6 个用例）；
 - `tests/unload-settlement.test.ts`：卸载结算与同意竞态用例（用户已点同意后上报未决期间卸载 → 官方结算恰一次 agree 不降级；未作答卸载 → 恰一次 disagree、原生 0 次、原调用 fail；官方事件日志白名单脱敏；页面卸载日志的 buttonId 经 `safeId` 净化，路径穿越 / 超长值只留 `unknown`；**兜底模式弹窗后卸载 → 平台结算 0 次、`getNativeResolutions()` 为空、弹窗以 `cancelled` 结算、原调用由守卫自己的拒绝路径 fail、后续调用仍重新弹窗**）；
 - `tests/public-content-isolation.test.ts`：公开内容隔离用例（两次调用返回的数组 / 元素 / 嵌套对象 / 嵌套数组互不同引用；改返回值的嵌套数组与字段后常量与下一次调用都不受影响；严格模式下写常量顶层字段、嵌套对象、嵌套数组都抛 `TypeError`；FAQ 同理；`loadPublicActivities` 返回的同样是深拷贝；`structuredClone` 缺失 / 调用抛错时回退手写递归仍为深拷贝；回退路径用 WeakMap 处理自引用与共享引用；真实常量再次 `deepFreeze` 不抛错且逐层冻结；`deepFreeze` 对自引用不栈溢出）；
+- `tests/public-content-source.test.ts`：公开内容数据源用例（注入源后 getter 返回源内容且为深拷贝，改返回值不影响源与常量；注入源两方法都抛错时 getter 返回空数组且不抛出、常量不变，置空后恢复 fixture；置空还原后仍是深拷贝；`readPublicActivities` / `readPublicFaqs` 共享同一 current）；
 - `tests/restricted-entry.test.ts`：受限模式下首页四个需授权入口先弹窗不跳转、报名页取手机号失败有可见提示的用例；
 - `tests/restricted-flow.test.ts`：AC2 完整流程的离线用例 6 条（暂不同意 → 受限浏览放行 → 入口弹窗不跳转 → 同意后继续 → 受控接口 0 次/上报恰好 1 次 → 拒绝后可再次触发授权）；
 - `tests/home-blocked.test.ts`：首页安全用例（启动确认前不渲染、未同意时受限且全程不调用隐私接口、公开内容照常加载、已同意恢复 normal）；

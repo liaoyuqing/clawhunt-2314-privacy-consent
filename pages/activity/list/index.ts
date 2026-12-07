@@ -1,15 +1,18 @@
 import { getPrivacyService } from '../../../services/privacy-service';
-import { PUBLIC_ACTIVITIES } from '../../../utils/public-content';
+import { getPublicActivities } from '../../../utils/public-content';
 
 Page({
   data: {
-    activities: PUBLIC_ACTIVITIES,
+    activities: getPublicActivities(),
     restricted: false,
   },
   onLoad(query: Record<string, string | undefined>) {
     const restricted = !!(query && query.mode === 'restricted');
     const service = getPrivacyService();
-    this.setData({ restricted: restricted || !service.guard.hasValidConsent() });
+    this.setData({
+      activities: getPublicActivities(),
+      restricted: restricted || !service.guard.hasValidConsent(),
+    });
   },
   /** 报名入口：未授权时先弹自定义授权弹窗。 */
   async onSignup(event: { currentTarget: { dataset: { id: string } } }) {

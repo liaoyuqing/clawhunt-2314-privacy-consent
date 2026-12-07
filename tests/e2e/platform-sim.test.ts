@@ -321,7 +321,7 @@ describe("真实页面与真实服务在假平台上的确定性 E2E", () => {
     pass("AC5-04", "页面卸载按拒绝结算 官方 resolve 恰 1 次 disagree 原生执行=0 原调用=fail 不挂起");
   });
 
-  it("AC2 受限模式公开内容：真实页面与本地常量提供 3 活动 + 3 FAQ，隐私接口/官方事件/原生执行全为 0", async () => {
+  it("AC2 受限模式公开内容：真实页面与公开数据源提供 3 活动 + 3 FAQ，隐私接口/官方事件/原生执行全为 0", async () => {
     await bootApp();
     const consent = newPage(consentConfig);
     consent.onLoad({ scene: "first_launch" });

@@ -1,4 +1,8 @@
 <view class="page">
+  <view class="card" wx:if="{{!faqs.length}}">
+    <view class="card-title">暂无常见问题</view>
+    <view class="card-body">公开数据源暂不可用，稍后再试。</view>
+  </view>
   <view class="card" wx:for="{{faqs}}" wx:key="q">
     <view class="card-title">{{item.q}}</view>
     <view class="card-body">{{item.a}}</view>

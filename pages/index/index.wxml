@@ -16,7 +16,8 @@
     </view>
     <view class="card">
       <view class="card-title">可浏览的公开内容</view>
-      <view class="status">公开活动预告：{{publicActivities.length}} 条（不涉及隐私接口）</view>
+      <view wx:if="{{publicActivities.length}}" class="status">公开活动预告：{{publicActivities.length}} 条（不涉及隐私接口）</view>
+      <view wx:else class="status">暂无公开活动（公开数据源暂不可用）</view>
       <view class="link" bindtap="goActivityList">公开活动列表</view>
       <view class="link" bindtap="goFaq">常见问题</view>
     </view>

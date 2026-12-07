@@ -3,7 +3,7 @@
   "checks": [
     {
       "path": "docs/checks/ac-states.log",
-      "bytes": 8163,
+      "bytes": 8210,
       "lines": 47
     },
     {
@@ -13,8 +13,8 @@
     },
     {
       "path": "docs/checks/build.log",
-      "bytes": 109,
-      "lines": 4
+      "bytes": 111,
+      "lines": 6
     },
     {
       "path": "docs/checks/e2e-determinism.log",
@@ -28,7 +28,7 @@
     },
     {
       "path": "docs/checks/e2e.log",
-      "bytes": 3860,
+      "bytes": 3863,
       "lines": 49
     },
     {
@@ -53,8 +53,8 @@
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 5051,
-      "lines": 74
+      "bytes": 4450,
+      "lines": 64
     }
   ],
   "screenshots": [
