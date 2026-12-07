@@ -1,4 +1,3 @@
 $ node scripts/copy-tdesign.mjs
 tdesign components copied: 106 -> miniprogram_npm/tdesign-miniprogram
-
-[exit code: 0]
+EXIT=0

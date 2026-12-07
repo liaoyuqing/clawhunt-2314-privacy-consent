@@ -50,6 +50,16 @@ export interface DialogRequest {
   summary: string;
   changeSummary: string[];
   policyVersion: string;
+  /** 当前运行环境是否支持原生 agreePrivacyAuthorization 按钮能力（决定弹窗是否带 open-type）。 */
+  nativeAgreeSupported?: boolean;
+}
+
+/**
+ * 弹窗同意按钮的 open-type：只有原生能力可用时才返回 agreePrivacyAuthorization，
+ * 兜底 / 离线 / 单元测试环境返回空串，按钮退化成普通按钮，避免双重处理。
+ */
+export function dialogOpenType(nativeAgreeSupported: boolean | undefined): string {
+  return nativeAgreeSupported ? 'agreePrivacyAuthorization' : '';
 }
 
 export interface DialogDecision {

@@ -3,18 +3,18 @@
   "checks": [
     {
       "path": "docs/checks/ac-states.log",
-      "bytes": 6594,
+      "bytes": 6598,
       "lines": 43
     },
     {
       "path": "docs/checks/ac-states.raw.log",
-      "bytes": 6151,
+      "bytes": 6136,
       "lines": 39
     },
     {
       "path": "docs/checks/build.log",
-      "bytes": 118,
-      "lines": 5
+      "bytes": 109,
+      "lines": 4
     },
     {
       "path": "docs/checks/evidence-run.log",
@@ -33,13 +33,13 @@
     },
     {
       "path": "docs/checks/typecheck.log",
-      "bytes": 52,
-      "lines": 4
+      "bytes": 43,
+      "lines": 3
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 860,
-      "lines": 25
+      "bytes": 889,
+      "lines": 24
     }
   ],
   "screenshots": [

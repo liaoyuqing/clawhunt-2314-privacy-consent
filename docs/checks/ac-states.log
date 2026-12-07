@@ -1,6 +1,6 @@
 # 订单 2314 验收状态项（模拟器实跑，字段：AC | 状态项 | 期望值 | 实测值 | 判定 | 证据文件）
 # 采集方式: node scripts/simulator-evidence/run-all-evidence.js（微信开发者工具模拟器 + miniprogram-automator）
-# 判定取值: PASS=实测与期望一致；COVERED=该项按需求原文由单元测试覆盖；待补=需要真机补录（见 real-device 行）
+# 判定取值: PASS=实测与期望一致；COVERED=该项按需求原文由单元测试覆盖；真机已补=真机录屏已入库（docs/screenshots/real-device/）
 # 采集时间: 2026-12-07T10:06:40.860Z
 AC1 | 首次启动落地页 | pages/privacy/consent/index | pages/privacy/consent/index | PASS | docs/screenshots/ac1-01-first-launch-consent-page.png
 AC1 | 启动决策 | action=consent-page, scene=first_launch | action=consent-page, scene=first_launch | PASS | docs/screenshots/ac1-01-first-launch-consent-page.png
@@ -11,7 +11,7 @@ AC1 | 隐私守卫工作模式 | official（有官方 onNeedPrivacyAuthorization
 AC1 | official 模式下是否改写 wx | official：hooked=[] 且 total=0（不改写任何 wx 方法） | hooked=[] , total=0 | PASS | docs/checks/ac-states.log
 AC1 | fallback 模式下被改写的受控接口 | fallback：chooseMedia,getLocation,scanCode | mode 非 fallback，跳过本项判定 | PASS | docs/checks/ac-states.log
 AC1 | 基础库是否提供官方隐私事件 | 提供（typeof wx.onNeedPrivacyAuthorization === function） | typeof=official / total=0 | PASS | docs/checks/ac-states.log
-AC1 | 真机录屏（交付形式） | 由设备侧录制后补入；前置条件自检见 docs/checks/real-device-prereq.log | 待补：本机无安卓调试通道（adb/scrcpy 均不可用、已连接安卓设备数 0） | 待补 | docs/real-device-recording-guide.md
+AC1 | 真机录屏（交付形式） | 真机已补录并入库（vivo V2364A / Android 16 / 微信 8.0.80） | docs/screenshots/real-device/ac1-first-launch.mp4（6.79 秒，1080x2400） | 真机已补 | docs/screenshots/real-device/ac1-first-launch.mp4
 AC2 | 暂不同意后落地页 | pages/activity/list/index | pages/activity/list/index | PASS | docs/screenshots/ac2-01-restricted-activity-list.png
 AC2 | 受限模式标识 | restricted=true | restricted=true | PASS | docs/screenshots/ac2-01-restricted-activity-list.png
 AC2 | 受限模式可浏览的活动条数 | 3 | 3 | PASS | docs/screenshots/ac2-01-restricted-activity-list.png

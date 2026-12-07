@@ -21,9 +21,11 @@ describe("离线可复现：不依赖原生 open-type 属性也能产生同意�
     uninstallWxMock();
   });
 
-  it("弹窗组件同时绑定 JS 事件与原生事件两个同意入口", () => {
+  it("弹窗组件的 open-type 由运行环境能力决定：兜底模式为空，仅保留 JS 入口", () => {
     const wxml = readFileSync(join(repoRoot, "components/privacy-dialog/privacy-dialog.wxml"), "utf8");
-    expect(wxml).toContain('open-type="agreePrivacyAuthorization"');
+    // 不写死 open-type：由 data.openType 按 nativeAgreeSupported 计算，兜底模式为空串。
+    expect(wxml).toContain('open-type="{{openType}}"');
+    expect(wxml).not.toContain('open-type="agreePrivacyAuthorization"');
     expect(wxml).toContain('bindagreeprivacyauthorization="onAgreeNative"');
     expect(wxml).toContain('bindtap="onAgreeTap"');
   });

@@ -19,7 +19,7 @@
     <button
       id="agree-privacy-authorization"
       class="dialog-agree"
-      open-type="agreePrivacyAuthorization"
+      open-type="{{openType}}"
       bindagreeprivacyauthorization="onAgreeNative"
       bindtap="onAgreeTap"
     >{{confirmText}}</button>

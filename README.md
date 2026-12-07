@@ -49,7 +49,7 @@ scripts/
   copy-tdesign.mjs          把 tdesign-miniprogram 拷进 miniprogram_npm
   evidence-manifest.mjs     汇总 docs/checks 与 docs/screenshots 证据清单
   simulator-evidence/       模拟器取证脚本（AC1-AC5 与录屏取帧，生成 ac-states.log）
-docs/real-device-recording-guide.md  真机录屏补录清单（四段视频的操作步骤与字段表）
+docs/real-device-recording-guide.md  真机取证与复现指南（AC5 scope 前置条件、逐步复现、录制与校验方法）
 ```
 
 ## 运行环境
@@ -94,9 +94,13 @@ npm run verify       # typecheck + test + build + evidence 全量校验
   每条 snapshot 保存 `original`；`restorePrivacyHooks(host, snapshots)` 逐个校验 `host[name] === hooked` 后才写回原实现。
 - 幂等：改写后的函数带 `__privacyGuardHooked__` 标记，重复 install 不会二次包装。
 - fail-closed：每次放行判定都现读 `hasValidConsent()`，读取异常一律按「未同意」处理；等待授权期间状态被撤销也不会放行。
+- official 模式超时 fail-closed：官方事件到达后若用户在 `OFFICIAL_EVENT_TIMEOUT_MS = 3000` 内没有完成确认，
+  守卫清掉等待中的定时器、把持有的 `resolve` 以 `{ event: 'disagree' }` 结束并记 `official event timeout，按拒绝处理`，
+  原调用不会挂死；超时后迟到的授权结果一律忽略（不二次 resolve、不放行）。定时器通过 `GuardTimers` 注入，单测用假时钟断言。
 - 兼容入口：`guard.runGuarded(apiName, invoke)` 保留给不方便走全局接口的调用点，但不再是唯一防线。
-- 弹窗同意按钮同时具备两条路径：`open-type="agreePrivacyAuthorization"` 的原生回调 `bindagreeprivacyauthorization`，
-  以及 `bindtap` 的 JS 路径。无原生能力的环境（单元测试 / 离线）由 JS 路径完成同意；
+- 弹窗同意按钮的 `open-type` 是条件绑定：只有 `nativeAgreeSupported`（`wx.canIUse('button.open-type.agreePrivacyAuthorization')`）
+  为真时才渲染 `agreePrivacyAuthorization`，兜底 / 离线 / 单测环境为空串，按钮只走 `bindtap`，不会双重处理。
+  原生能力可用时由 `bindagreeprivacyauthorization` 完成同意；无原生能力时由 `bindtap` 直接完成同意；
   原生能力可用时以原生事件为准，JS 路径只登记等待，不代替用户同意。同一轮授权只上报一次。
 
 ## 隐私接口与业务接口
@@ -148,29 +152,34 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（12 个测试文件 / 61 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（13 个测试文件 / 68 个用例全绿，退出码 0）；
 - `tests/restricted-entry.test.ts`：受限模式下首页四个需授权入口先弹窗不跳转、报名页取手机号失败有可见提示的用例；
+- `tests/official-timeout.test.ts`：official 模式 3 秒超时 fail-closed、迟到授权结果忽略、提前同意清定时器、兜底弹窗不带 open-type 的用例；
 - `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
 - `docs/checks/build.log`：TDesign 组件构建实跑输出（`node scripts/copy-tdesign.mjs`，退出码 0）；
 - `docs/checks/ac-states.log`：每条 AC 的状态项、期望值、实测值与判定（纯文本，可直接核对，字段：AC / 状态项 / 期望值 / 实测值 / 判定 / 证据文件）；
 - `docs/checks/real-device-prereq.log`：真机录屏前置条件自检的原始输出（adb / scrcpy / SDK 路径与已连接设备数）；
 - `docs/checks/screenshots.log`：模拟器截图与录屏清单（含文件名、时长与入口拦截截图）；
 - `docs/screenshots/ac2-04-*.png`、`docs/screenshots/ac2-05-entry-*.png`：受限模式首页与四个入口逐个拦截的实测截图；
+- `docs/screenshots/real-device/`：真机四段录屏（AC1 / AC2 / AC3 / AC5），复现与录制方法见 `docs/real-device-recording-guide.md`；
 - `docs/checks/evidence-manifest.json`：证据清单（脚本生成）；
 - `docs/screenshots/`：模拟器截图与录屏文件；
 - `scripts/simulator-evidence/`：生成上述模拟器证据的脚本（见该目录 README）。
 
 ## 录屏说明
 
-本单录屏由 **微信开发者工具模拟器** 录制，**不是真机录屏**。
-当前执行环境没有安卓真机调试通道（`adb` / `scrcpy` 均不可用、已连接设备数 0，原始输出见
-`docs/checks/real-device-prereq.log`），真机录像由设备侧按 `docs/real-device-recording-guide.md` 录制后补入。
-模拟器无法直接导出视频文件，因此录屏由模拟器截图序列经 ffmpeg 合成。
+交付以 **真机录屏** 为准（vivo V2364A / Android 16 / 微信 8.0.80，1080x2400），
+录制步骤、AC5 scope fail 的复现前置条件与校验方法见 `docs/real-device-recording-guide.md`。
 
 | 文件 | 时长 | 覆盖内容 |
 | --- | --- | --- |
-| `docs/screenshots/ac1-first-launch-consent-page.mp4` | 11.3 秒 | 清除本地数据后首次启动，直接进入隐私授权页；同意前受控隐私接口调用次数 0 |
-| `docs/screenshots/ac2-restricted-mode-reconsent.mp4` | 21.5 秒 | 点「暂不同意」进入受限模式，浏览活动列表与常见问题，点「立即报名」再次弹出授权弹窗 |
+| `docs/screenshots/real-device/ac1-first-launch.mp4` | 6.79 秒 | 冷启动直接进入隐私授权页；同意前受控隐私接口调用次数 0 |
+| `docs/screenshots/real-device/ac2-restricted-reconsent.mp4` | 28.29 秒 | 点「暂不同意」进入受限模式，浏览列表与 FAQ，点「立即报名」再次弹出授权弹窗 |
+| `docs/screenshots/real-device/ac3-consent-report.mp4` | 12.00 秒 | 点「同意并继续」后回首页，隐私状态「已同意」、同意上报 1 |
+| `docs/screenshots/real-device/ac5-publish-guard.mp4` | 16.68 秒 | 发布页点「选择图片并发布」：原调用已执行 true、原生返回 scope 错误、官方事件未 resolve |
+
+模拟器录屏 `ac1-first-launch-consent-page.mp4` 与 `ac2-restricted-mode-reconsent.mp4` 为开发者工具窗口实录，
+仅作补充，**不是真机录屏**（模拟器无法直接导出视频，早期版本由截图序列合成）。
 
 截图与录屏中的业务数据全部为虚构数据。
 

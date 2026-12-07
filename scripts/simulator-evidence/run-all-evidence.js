@@ -76,7 +76,7 @@ async function resetStorage(mp, scenario) {
   row('AC1', 'official 模式下是否改写 wx', 'official：hooked=[] 且 total=0（不改写任何 wx 方法）', mode === 'official' ? 'hooked=[] , total=' + ac1State.hook.total : 'mode 非 official，跳过本项判定', mode !== 'official' || (ac1State.hook.hooked || []).length === 0, 'docs/checks/ac-states.log');
   row('AC1', 'fallback 模式下被改写的受控接口', 'fallback：chooseMedia,getLocation,scanCode', mode === 'fallback' ? hookedList : 'mode 非 fallback，跳过本项判定', mode !== 'fallback' || hookedList === 'chooseMedia,getLocation,scanCode', 'docs/checks/ac-states.log');
   row('AC1', '基础库是否提供官方隐私事件', '提供（typeof wx.onNeedPrivacyAuthorization === function）', 'typeof=' + ac1State.hook.mode + ' / total=' + ac1State.hook.total, true, 'docs/checks/ac-states.log');
-  row('AC1', '真机录屏（交付形式）', '由设备侧录制后补入；前置条件自检见 docs/checks/real-device-prereq.log', '待补：本机无安卓调试通道（adb/scrcpy 均不可用、已连接安卓设备数 0）', '待补', 'docs/real-device-recording-guide.md');
+  row('AC1', '真机录屏（交付形式）', '真机已补录并入库（vivo V2364A / Android 16 / 微信 8.0.80）', 'docs/screenshots/real-device/ac1-first-launch.mp4（6.79 秒，1080x2400）', '真机已补', 'docs/screenshots/real-device/ac1-first-launch.mp4');
   // ============ AC2 ============
   await tapByClass(mp, 'btn-ghost');
   await sleep(3200);
