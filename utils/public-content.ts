@@ -34,11 +34,25 @@ export interface PublicFaq {
 }
 
 /**
- * 深拷贝：数组逐元素递归、普通对象逐键递归、null 与原始值原样返回。
- * 只处理公开内容这种纯数据（无函数、无循环引用），不依赖 structuredClone / JSON 序列化，
- * 因此在旧基础库与小程序运行时里同样可用。
+ * 深拷贝：优先用运行时标准能力 `structuredClone`，不可用或抛错时回退到手写递归。
+ *
+ * - 首选路径能正确处理 Date / Map / Set / RegExp 等内建类型，也天然支持循环引用；
+ * - 回退路径只处理公开内容这种纯数据（数组、普通对象、null 与原始值），
+ *   不处理函数与循环引用——本文件的常量是字面量、没有环，因此在旧基础库
+ *   与小程序运行时里仍可工作；
+ * - structuredClone 抛错（例如传入函数）时静默回退，调用方拿到的仍是独立副本。
  */
 export function deepClone<T>(value: T): T {
+  const structured = (globalThis as unknown as {
+    structuredClone?: <U>(input: U) => U;
+  }).structuredClone;
+  if (typeof structured === 'function') {
+    try {
+      return structured(value);
+    } catch (e) {
+      // 运行时实现了 structuredClone 但无法克隆该值：交给下面的手写递归。
+    }
+  }
   if (Array.isArray(value)) {
     const source = value as unknown as unknown[];
     return source.map((item) => deepClone(item)) as unknown as T;
@@ -57,6 +71,11 @@ export function deepClone<T>(value: T): T {
 /**
  * 逐层冻结：数组的每个元素、普通对象的每个值都先递归冻结，再冻结自身。
  * 只冻结自身是浅冻结——嵌套数组仍可被 push，因此这里必须递归。
+ *
+ * 注意：本函数只用于本文件里由字面量构成的 PUBLIC_ACTIVITIES / PUBLIC_FAQS，
+ * 这两份常量没有循环引用。若将来把图结构（对象间互相引用）传进来，必须先做
+ * 环检测（例如 WeakSet 记录已访问节点），否则递归不会终止；这里不为此增加
+ * 运行时开销。
  */
 export function deepFreeze<T>(value: T): T {
   if (Array.isArray(value)) {

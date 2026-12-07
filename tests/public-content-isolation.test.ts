@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   PUBLIC_ACTIVITIES,
   PUBLIC_FAQS,
@@ -16,7 +16,21 @@ import {
  * 断言按「① 引用不同 ② 改副本不污染常量 ③ 常量严格模式下不可写 ④ FAQ 同理 ⑤ 异步加载同样是副本」排列，
  * 便于正文整段引用。深层结构来自 PublicActivity.meta.tags / PublicFaq.meta.tags（真实数据，不是测试专用字段）。
  */
+const structuredCloneDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'structuredClone');
+
+function restoreStructuredClone(): void {
+  if (structuredCloneDescriptor) {
+    Object.defineProperty(globalThis, 'structuredClone', structuredCloneDescriptor);
+  } else {
+    Reflect.deleteProperty(globalThis, 'structuredClone');
+  }
+}
+
 describe('公开内容隔离：冻结常量 + 深拷贝读取', () => {
+  afterEach(() => {
+    restoreStructuredClone();
+  });
+
   it('① 两次调用返回的数组、元素、嵌套对象与嵌套数组互不同引用', () => {
     const first = getPublicActivities();
     const second = getPublicActivities();
@@ -148,5 +162,55 @@ describe('公开内容隔离：冻结常量 + 深拷贝读取', () => {
     expect(Object.isFrozen(frozen)).toBe(true);
     expect(Object.isFrozen(frozen.a)).toBe(true);
     expect(Object.isFrozen(frozen.a[0])).toBe(true);
+  });
+
+  it('⑥ structuredClone 不可用时回退手写递归，getPublicActivities 仍返回深拷贝且不污染常量', () => {
+    Reflect.deleteProperty(globalThis, 'structuredClone');
+    expect(typeof (globalThis as { structuredClone?: unknown }).structuredClone).toBe('undefined');
+
+    const first = getPublicActivities();
+    const second = getPublicActivities();
+
+    expect(first).not.toBe(PUBLIC_ACTIVITIES);
+    expect(first[0]).not.toBe(PUBLIC_ACTIVITIES[0]);
+    expect(first[0].meta).not.toBe(PUBLIC_ACTIVITIES[0].meta);
+    expect(first[0].meta!.tags).not.toBe(PUBLIC_ACTIVITIES[0].meta!.tags);
+    expect(first).toEqual(PUBLIC_ACTIVITIES);
+
+    first[0].meta!.tags.push('fallback-tag');
+    first[0].title = '回退路径改写';
+    expect(PUBLIC_ACTIVITIES[0].meta!.tags).not.toContain('fallback-tag');
+    expect(PUBLIC_ACTIVITIES[0].title).not.toBe('回退路径改写');
+    expect(second[0].meta!.tags).not.toContain('fallback-tag');
+  });
+
+  it('⑦ structuredClone 调用即抛错时同样回退，副本与常量引用完全隔离', () => {
+    Object.defineProperty(globalThis, 'structuredClone', {
+      configurable: true,
+      writable: true,
+      value: () => {
+        throw new TypeError('structuredClone unavailable');
+      },
+    });
+
+    const list = getPublicActivities();
+    expect(list).not.toBe(PUBLIC_ACTIVITIES);
+    expect(list[0].meta!.tags).not.toBe(PUBLIC_ACTIVITIES[0].meta!.tags);
+
+    const baseline = PUBLIC_ACTIVITIES[0].meta!.tags.slice();
+    list[0].meta!.tags.push('throwing-clone-tag');
+    expect(PUBLIC_ACTIVITIES[0].meta!.tags).toEqual(baseline);
+  });
+
+  it('⑧ 对真实常量再次 deepFreeze 不抛错，且数组、元素、嵌套对象与嵌套数组逐层冻结', () => {
+    expect(() => deepFreeze(PUBLIC_ACTIVITIES)).not.toThrow();
+    expect(() => deepFreeze(PUBLIC_FAQS)).not.toThrow();
+
+    expect(Object.isFrozen(PUBLIC_ACTIVITIES)).toBe(true);
+    expect(Object.isFrozen(PUBLIC_ACTIVITIES[0])).toBe(true);
+    expect(Object.isFrozen(PUBLIC_ACTIVITIES[0].meta)).toBe(true);
+    expect(Object.isFrozen(PUBLIC_ACTIVITIES[0].meta!.tags)).toBe(true);
+    expect(Object.isFrozen(PUBLIC_FAQS)).toBe(true);
+    expect(Object.isFrozen(PUBLIC_FAQS[0].meta!.tags)).toBe(true);
   });
 });

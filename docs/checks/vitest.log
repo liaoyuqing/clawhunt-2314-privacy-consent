@@ -1,28 +1,28 @@
-﻿$ npx vitest run
+$ npx vitest run
 
 
  RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
 
+ ✓ tests/public-content-isolation.test.ts (9 tests) 20ms
  ✓ tests/consent-store.test.ts (3 tests) 5ms
- ✓ tests/ac4-version-update.test.ts (3 tests) 9ms
- ✓ tests/startup-and-mock.test.ts (8 tests) 12ms
  ✓ tests/official-pending.test.ts (4 tests) 12ms
- ✓ tests/ac3-consent-report.test.ts (3 tests) 9ms
- ✓ tests/ac1-startup-guard.test.ts (4 tests) 11ms
- ✓ tests/reverse-control.test.ts (7 tests) 12ms
- ✓ tests/official-callback-contract.test.ts (3 tests) 14ms
- ✓ tests/global-hook.test.ts (6 tests) 13ms
- ✓ tests/ac2-restricted-mode.test.ts (4 tests) 11ms
+ ✓ tests/ac1-startup-guard.test.ts (4 tests) 15ms
+ ✓ tests/ac3-consent-report.test.ts (3 tests) 12ms
+ ✓ tests/official-callback-contract.test.ts (3 tests) 13ms
+ ✓ tests/safety-hardening.test.ts (6 tests) 14ms
+ ✓ tests/ac4-version-update.test.ts (3 tests) 14ms
  ✓ tests/ac5-privacy-guard.test.ts (6 tests) 16ms
- ✓ tests/offline-consent-path.test.ts (5 tests) 17ms
- ✓ tests/safety-hardening.test.ts (6 tests) 16ms
- ✓ tests/home-blocked.test.ts (2 tests) 26ms
+ ✓ tests/ac2-restricted-mode.test.ts (4 tests) 13ms
+ ✓ tests/global-hook.test.ts (6 tests) 19ms
+ ✓ tests/offline-consent-path.test.ts (5 tests) 19ms
+ ✓ tests/reverse-control.test.ts (7 tests) 18ms
+ ✓ tests/home-blocked.test.ts (2 tests) 24ms
  ✓ tests/unload-settlement.test.ts (4 tests) 32ms
- ✓ tests/restricted-entry.test.ts (6 tests) 35ms
- ✓ tests/restricted-flow.test.ts (6 tests) 39ms
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC1/AC2 首启拦截 → 暂不同意 → 受限四入口逐个拦截 → 公开入口直通 → 同意后跳真实路由
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
+ ✓ tests/restricted-flow.test.ts (6 tests) 39ms
+ ✓ tests/restricted-entry.test.ts (6 tests) 39ms
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC1/AC2 首启拦截 → 暂不同意 → 受限四入口逐个拦截 → 公开入口直通 → 同意后跳真实路由
 [privacy] wx.openPrivacyContract 打开成功
 
@@ -47,17 +47,27 @@ stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平�
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
 [privacy] wx.onNeedPrivacyAuthorization 触发：api=chooseMedia trigger=api
 
- ✓ tests/agree-double-channel.test.ts (4 tests) 105ms
+ ✓ tests/agree-double-channel.test.ts (4 tests) 108ms
+node.exe : stderr | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、
+页面卸载按拒绝结算
+At line:1 char:1
++ & "E:\node-v26/node.exe" "E:\node-v26/node_modules/npm/bin/npx-cli.js ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (stderr | tests/...同意后放行、页面卸载按拒绝结算:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[privacy] 页面卸载未作答，按拒绝结算（fail-closed）：page-unload
+
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC2 受限模式公开内容：真实页面与本地常量提供 3 活动 + 3 FAQ，隐私接口/官方事件/原生执行全为 0
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
- ✓ tests/e2e/platform-sim.test.ts (6 tests) 119ms
- ✓ tests/public-content-isolation.test.ts (6 tests) 19ms
+ ✓ tests/e2e/platform-sim.test.ts (6 tests) 123ms
+ ✓ tests/startup-and-mock.test.ts (8 tests) 27ms
 
  Test Files  20 passed (20)
-      Tests  96 passed (96)
-   Start at  02:50:07
-   Duration  2.55s (transform 36%, import 33%, tests 23%, worker 8%)
+      Tests  99 passed (99)
+   Start at  03:28:54
+   Duration  2.75s (transform 37%, import 35%, tests 21%, worker 7%)
 
 
 EXIT=0
