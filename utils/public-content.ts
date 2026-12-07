@@ -1,53 +1,140 @@
 /**
  * 公开内容的本地 mock 数据源：与隐私接口完全无关。
- * 首页与活动列表页共用这份数据，用来证明「受限模式下被挡住的只是隐私接口，公开内容照常加载」。
+ * 首页、活动列表页与 FAQ 页共用这份数据，用来证明「受限模式下被挡住的只是隐私接口，公开内容照常加载」。
+ *
+ * 隔离约定的两个方向都封死：
+ * - 常量侧：PUBLIC_ACTIVITIES / PUBLIC_FAQS 用 deepFreeze 逐层冻结（数组本身、每个元素、
+ *   元素里的嵌套对象与嵌套数组），任何改写常量的尝试在严格模式下都会抛 TypeError；
+ * - 读取侧：getPublicActivities / getPublicFaqs / loadPublicActivities 一律返回 deepClone 的深拷贝，
+ *   调用方（页面 / UI）拿到的每一层都是新对象，改自己手里的返回值既不会污染内存里的常量，
+ *   也不会影响下一次读取。
  */
+
+/** 元素内部的嵌套结构：真实存在的第二层数据，用来保证「深拷贝」不是只拷贝顶层。 */
+export interface PublicContentMeta {
+  /** 展示用标签 */
+  tags: string[];
+}
+
 export interface PublicActivity {
   id: string;
   title: string;
   date: string;
   city: string;
+  /** 嵌套结构（可选）：标签数组，与其它字段一样逐层冻结、逐层深拷贝。 */
+  meta?: PublicContentMeta;
 }
-
-/** 全部为虚构活动数据。 */
-export const PUBLIC_ACTIVITIES: PublicActivity[] = [
-  { id: "A1", title: "会员空间产业对接沙龙（虚构活动）", date: "2026-12-12 14:00", city: "上海" },
-  { id: "A2", title: "会员企业供需对接会（虚构活动）", date: "2026-12-18 10:00", city: "杭州" },
-  { id: "A3", title: "产业资源开放日（虚构活动）", date: "2026-12-25 09:30", city: "深圳" },
-];
 
 /** 常见问题：与隐私接口无关的编译期常量，受限模式下同样可读。 */
 export interface PublicFaq {
   q: string;
   a: string;
+  /** 嵌套结构（可选）：标签数组，与其它字段一样逐层冻结、逐层深拷贝。 */
+  meta?: PublicContentMeta;
 }
 
-/** 全部为虚构问答。 */
-export const PUBLIC_FAQS: PublicFaq[] = [
-  { q: '什么是隐私授权？', a: '首次启动时我们会展示隐私指引摘要，你同意后我们才会调用需要隐私信息的接口。' },
-  { q: '不同意还能使用吗？', a: '可以。受限模式下你仍能浏览公开活动列表与常见问题；报名、发布动态、扫码等入口会重新提示你授权。' },
-  { q: '授权后可以撤回吗？', a: '可以，在「我的 - 隐私设置」中撤回，撤回后需重新同意才能使用需登录的功能。' },
-];
+/**
+ * 深拷贝：数组逐元素递归、普通对象逐键递归、null 与原始值原样返回。
+ * 只处理公开内容这种纯数据（无函数、无循环引用），不依赖 structuredClone / JSON 序列化，
+ * 因此在旧基础库与小程序运行时里同样可用。
+ */
+export function deepClone<T>(value: T): T {
+  if (Array.isArray(value)) {
+    const source = value as unknown as unknown[];
+    return source.map((item) => deepClone(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const source = value as unknown as Record<string, unknown>;
+    const copy: Record<string, unknown> = {};
+    Object.keys(source).forEach((key) => {
+      copy[key] = deepClone(source[key]);
+    });
+    return copy as unknown as T;
+  }
+  return value;
+}
 
 /**
- * 同步读取公开活动列表：纯函数，只深拷贝本地编译期常量。
+ * 逐层冻结：数组的每个元素、普通对象的每个值都先递归冻结，再冻结自身。
+ * 只冻结自身是浅冻结——嵌套数组仍可被 push，因此这里必须递归。
+ */
+export function deepFreeze<T>(value: T): T {
+  if (Array.isArray(value)) {
+    (value as unknown as unknown[]).forEach((item) => deepFreeze(item));
+    return Object.freeze(value) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const source = value as unknown as Record<string, unknown>;
+    Object.keys(source).forEach((key) => deepFreeze(source[key]));
+    return Object.freeze(value) as unknown as T;
+  }
+  return value;
+}
+
+/** 全部为虚构活动数据：逐层冻结的编译期常量，只读。 */
+export const PUBLIC_ACTIVITIES: PublicActivity[] = deepFreeze<PublicActivity[]>([
+  {
+    id: 'A1',
+    title: '会员空间产业对接沙龙（虚构活动）',
+    date: '2026-12-12 14:00',
+    city: '上海',
+    meta: { tags: ['线下沙龙', '会员专享'] },
+  },
+  {
+    id: 'A2',
+    title: '会员企业供需对接会（虚构活动）',
+    date: '2026-12-18 10:00',
+    city: '杭州',
+    meta: { tags: ['供需对接', '企业服务'] },
+  },
+  {
+    id: 'A3',
+    title: '产业资源开放日（虚构活动）',
+    date: '2026-12-25 09:30',
+    city: '深圳',
+    meta: { tags: ['开放日', '产业资源'] },
+  },
+]);
+
+/** 全部为虚构问答：逐层冻结的编译期常量，只读。 */
+export const PUBLIC_FAQS: PublicFaq[] = deepFreeze<PublicFaq[]>([
+  {
+    q: '什么是隐私授权？',
+    a: '首次启动时我们会展示隐私指引摘要，你同意后我们才会调用需要隐私信息的接口。',
+    meta: { tags: ['授权', '首次启动'] },
+  },
+  {
+    q: '不同意还能使用吗？',
+    a: '可以。受限模式下你仍能浏览公开活动列表与常见问题；报名、发布动态、扫码等入口会重新提示你授权。',
+    meta: { tags: ['受限模式', '公开内容'] },
+  },
+  {
+    q: '授权后可以撤回吗？',
+    a: '可以，在「我的 - 隐私设置」中撤回，撤回后需重新同意才能使用需登录的功能。',
+    meta: { tags: ['撤回', '隐私设置'] },
+  },
+]);
+
+/**
+ * 同步读取公开活动列表：纯函数，返回冻结常量的深拷贝。
  *
  * 不读本地存储、不发 wx.request、不碰任何受控隐私接口
  * （chooseMedia / getPhoneNumber / scanCode / getLocation），连隐私状态都不读，
  * 因此「暂不同意 → 受限模式」下调用它得到的永远是完整列表。
+ * 返回值与常量、与其它调用之间没有任何共享引用：页面改自己的副本不会污染常量。
  */
 export function getPublicActivities(): PublicActivity[] {
-  return PUBLIC_ACTIVITIES.map((item) => ({ ...item }));
+  return deepClone(PUBLIC_ACTIVITIES);
 }
 
-/** 同步读取常见问题：同样是纯函数，只深拷贝本地常量。 */
+/** 同步读取常见问题：同样是纯函数，返回冻结常量的深拷贝。 */
 export function getPublicFaqs(): PublicFaq[] {
-  return PUBLIC_FAQS.map((item) => ({ ...item }));
+  return deepClone(PUBLIC_FAQS);
 }
 
 /**
  * 异步形态的公开活动加载（首页 loadPublicContent 用）：语义与 getPublicActivities
- * 完全一致，只是包一层 Promise，方便页面按异步数据渲染；依旧不经过隐私守卫。
+ * 完全一致（同样返回深拷贝），只是包一层 Promise，方便页面按异步数据渲染；依旧不经过隐私守卫。
  */
 export function loadPublicActivities(): Promise<PublicActivity[]> {
   return Promise.resolve(getPublicActivities());

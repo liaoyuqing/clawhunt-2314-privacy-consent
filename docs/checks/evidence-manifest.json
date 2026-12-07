@@ -48,13 +48,13 @@
     },
     {
       "path": "docs/checks/typecheck.log",
-      "bytes": 138,
+      "bytes": 135,
       "lines": 9
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 5063,
-      "lines": 73
+      "bytes": 4451,
+      "lines": 64
     }
   ],
   "screenshots": [

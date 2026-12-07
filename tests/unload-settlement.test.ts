@@ -3,6 +3,7 @@ import type { PrivacyApiClient } from "../api/privacy-client";
 import { createMemoryStore } from "../utils/consent-store";
 import { PrivacyDialogBus } from "../utils/privacy-dialog-bus";
 import { PrivacyGuard, safeEventSummary, type GuardLogger } from "../utils/privacy-guard";
+import type { DialogDecision } from "../utils/privacy-types";
 import { getPrivacyUsage, resetPrivacyUsage } from "../utils/privacy-usage";
 import { installWxMock, uninstallWxMock, type WxMock } from "./helpers/wx-mock";
 
@@ -141,3 +142,66 @@ describe("official 模式卸载结算：用户已点同意不降级，未作答�
     expect(long.endsWith("…")).toBe(true);
   });
 });
+
+/**
+ * 兜底（fallback，monkey-patch wx）模式没有官方 onNeedPrivacyAuthorization：
+ * pendingNativeResolve 从未被写入，dispose 不该、也不可能结算任何「平台回调」。
+ * 这组用例专门证明兜底模式下的 dispose 是非破坏性的：平台结算 0 次、弹窗以 cancelled 关闭、
+ * 原调用由守卫自己的拒绝路径结束、下一次调用仍会重新弹窗。
+ */
+describe("fallback 模式页面卸载：没有平台回调可结算，绝不结算自建 Promise", () => {
+  let wxMock: WxMock;
+
+  beforeEach(() => {
+    resetPrivacyUsage();
+    // 不提供官方 onNeedPrivacyAuthorization：守卫只能走兜底改写（fallback）分支。
+    wxMock = installWxMock({ hasOfficialEvent: false, nativeAgreeSupported: false });
+  });
+
+  afterEach(() => {
+    uninstallWxMock();
+  });
+
+  it("兜底模式弹窗后卸载：平台结算 0 次、弹窗以 cancelled 结算、后续调用仍会重新弹窗", async () => {
+    const deferred = createDeferredApi();
+    const { guard, bus } = createOfficialGuard(deferred.api);
+    const status = guard.install(wxMock.surface, wxMock.host);
+    expect(status.mode).toBe("fallback");
+
+    const failures: string[] = [];
+    // 未同意时调用受控接口：兜底 hook 拦下原生实现，改为弹授权窗。
+    wxMock.surface.chooseMedia({ fail: (err) => failures.push(String(err && err.errMsg)) });
+    expect(bus.getState().visible).toBe(true);
+    expect(bus.getState().request?.apiName).toBe("chooseMedia");
+    // 兜底模式从没有官方 resolve 可挂起。
+    expect(guard.hasPendingNativeResolve()).toBe(false);
+    expect(guard.getNativeResolutions()).toEqual([]);
+
+    const dialogPromise = (guard as unknown as { dialogPromise: Promise<DialogDecision> | null }).dialogPromise;
+    expect(dialogPromise).not.toBe(null);
+    guard.dispose("page-unload");
+
+    // 弹窗按「用户未作答」以 cancelled 关闭，而不是伪造一次拒绝/同意。
+    await expect(dialogPromise).resolves.toEqual({ agreed: false, buttonId: "page-unload", event: "cancelled" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // 平台侧结算次数为 0：兜底模式没有平台回调可结算。
+    expect(wxMock.nativeResolutions).toHaveLength(0);
+    expect(guard.getNativeResolutions()).toHaveLength(0);
+    expect(wxMock.officialFailures).toHaveLength(0);
+    expect(guard.hasPendingNativeResolve()).toBe(false);
+    expect(bus.getState().visible).toBe(false);
+
+    // 原调用由 hook 自己的拒绝路径收尾（fail 明确、原生实现 0 次、没有任何同意上报）。
+    expect(wxMock.privacyApiCalls).toEqual([]);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("privacy guard: chooseMedia 已取消");
+    expect(getPrivacyUsage().consentPosts).toBe(0);
+
+    // 幂等：卸载没有把弹窗总线或同意闸门卡死，后续调用仍会重新弹窗。
+    wxMock.surface.chooseMedia({ fail: () => undefined });
+    expect(bus.getState().visible).toBe(true);
+    expect(bus.getState().request?.apiName).toBe("chooseMedia");
+  });
+});
+

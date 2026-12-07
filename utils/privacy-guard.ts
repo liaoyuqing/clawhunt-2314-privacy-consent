@@ -162,6 +162,10 @@ export interface HookStatus {
  * - 用户点「暂不同意」→ resolve({ event: 'disagree' }) 让原调用 fail；
  * - 页面卸载 / 小程序 onHide → dispose() 仍按拒绝结算（同样的 disagree），
  *   绝不把只置空当作结算，否则原调用会永久 pending；也绝不 resolve agree。
+ *
+ * 兜底（fallback，monkey-patch wx）模式没有「平台回调」这回事：pendingNativeResolve
+ * 只在官方事件回调里被写入，兜底模式恒为 null，所以 dispose 在兜底模式下只关闭
+ * 弹窗、清计时器，绝不结算任何自建 Promise（见 settlePlatformPendingOnUnload）。
  */
 export class PrivacyGuard {
   private readonly api: PrivacyApiClient;
@@ -176,6 +180,12 @@ export class PrivacyGuard {
   /** 指引版本变更标记：boot 时由 consent-status 写入，决定重新授权时使用的场景。 */
   private needReconsent = false;
   private changeSummary: string[] = [];
+  /**
+   * 平台交给我们的官方授权回调（官方签名第一个参数）。
+   * **唯一的写入点是 install() 里注册的 wx.onNeedPrivacyAuthorization 回调**；
+   * 兜底（monkey-patch wx）模式从不注册该事件，因此这里在兜底模式下恒为 null——
+   * 即兜底模式根本不存在「平台回调」可结算，dispose 也不会去结算自建的 Promise。
+   */
   private pendingNativeResolve: ((arg: { event: string; buttonId: string }) => void) | null = null;
   private dialogPromise: Promise<DialogDecision> | null = null;
   private dialogResolve: ((decision: DialogDecision) => void) | null = null;
@@ -565,8 +575,37 @@ export class PrivacyGuard {
   }
 
   /**
+   * 只结算「平台注册的官方回调」，兜底模式恒为空操作。
+   *
+   * 边界是结构性的，不靠调用方自觉：
+   * - pendingNativeResolve 唯一的写入点是 install() 里注册的官方事件回调
+   *   （wx.onNeedPrivacyAuthorization 的 handler，官方签名是 (resolve, event)）；
+   * - 兜底（monkey-patch wx）模式从不注册该事件、也从不写这个字段，所以它恒为 null：
+   *   本方法在兜底模式下第一行就 return，绝不会把兜底模式自建的 Promise / 弹窗 promise
+   *   当成「原生回调」去结算——那样才会是破坏性副作用；
+   * - 官方模式下的结算语义见 dispose 的注释（未作答 → disagree、已同意 → agree、
+   *   重复调用幂等：resolve 置空之后不会再结算）。
+   */
+  private settlePlatformPendingOnUnload(buttonId: string): void {
+    if (!this.pendingNativeResolve) return;
+    if (this.agreementReported) {
+      // 用户已点同意：按同意结算，绝不降级（平台放行以用户点击为准）。
+      this.resolveNativeAuthorization();
+      return;
+    }
+    const resolve = this.pendingNativeResolve;
+    this.pendingNativeResolve = null;
+    try {
+      resolve({ event: 'disagree', buttonId });
+    } catch (e) {
+      this.logger.warn('页面卸载按拒绝结算异常：' + String(e));
+    }
+    this.logger.warn('页面卸载未作答，按拒绝结算（fail-closed）：' + buttonId);
+  }
+
+  /**
    * 页面卸载 / 小程序 onHide 时的清理：清掉确认计时器、关闭未结算弹窗，
-   * 并把手里挂起的官方 resolve 结算掉（置空）。
+   * 并把手里挂起的官方 resolve 结算掉（结算逻辑见 settlePlatformPendingOnUnload）。
    *
    * 分两种情形，**只看用户有没有做出决定**：
    * - 用户还没作答（agreementReported=false）：按拒绝结算 { event: 'disagree' }。
@@ -582,21 +621,7 @@ export class PrivacyGuard {
    */
   dispose(buttonId = 'page-unload'): void {
     this.clearNativeConfirmTimer();
-    if (this.pendingNativeResolve) {
-      if (this.agreementReported) {
-        // 用户已点同意：按同意结算，绝不降级（平台放行以用户点击为准）。
-        this.resolveNativeAuthorization();
-      } else {
-        const resolve = this.pendingNativeResolve;
-        this.pendingNativeResolve = null;
-        try {
-          resolve({ event: 'disagree', buttonId });
-        } catch (e) {
-          this.logger.warn('页面卸载按拒绝结算异常：' + String(e));
-        }
-        this.logger.warn('页面卸载未作答，按拒绝结算（fail-closed）：' + buttonId);
-      }
-    }
+    this.settlePlatformPendingOnUnload(buttonId);
     if (this.dialogPromise) {
       this.dialogSettled = true;
       this.settleDialog(
