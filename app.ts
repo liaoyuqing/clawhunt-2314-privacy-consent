@@ -29,4 +29,8 @@ App({
       this.globalData.privacyReady = true;
     });
   },
+  /** 小程序切后台：与页面卸载同样结算挂起的官方授权，避免平台回调悬空。 */
+  onHide() {
+    getPrivacyService().guard.dispose("app-hide");
+  },
 });

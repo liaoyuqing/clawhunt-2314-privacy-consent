@@ -20,6 +20,10 @@ Page({
       this.setData({ resolved: true });
     });
   },
+  /** 页面卸载：结算仍挂起的官方授权，保证发起 chooseMedia 的 Promise 不会挂死。 */
+  onUnload() {
+    getPrivacyService().guard.dispose("page-unload");
+  },
   /**
    * 隐私守卫：官方事件模式下由 wx.onNeedPrivacyAuthorization 接管；
    * 兜底模式下由守卫改写后的受控接口接管。

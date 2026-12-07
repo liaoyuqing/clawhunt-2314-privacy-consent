@@ -72,8 +72,8 @@ async function resetStorage(mp, scenario) {
   row('AC1', '同意前已调用的隐私元数据接口', '仅 GET consents/status 与 GET policy/current 两个元数据接口', ac1State.apiCalls.join(' ; '), ac1State.apiCalls.length === 2 && ac1State.apiCalls.every(function (u) { return u.indexOf('GET ') === 0; }), 'docs/checks/ac-states.log');
   var mode = String(ac1State.hook.mode);
   var hookedList = (ac1State.hook.hooked || []).slice().sort().join(',');
-  row('AC1', '隐私守卫工作模式', 'official（有官方 onNeedPrivacyAuthorization 时不改写 wx）或 fallback（无官方能力时兜底改写）', mode, mode === 'official' || mode === 'fallback', 'docs/checks/ac-states.log');
-  row('AC1', 'official 模式下是否改写 wx', 'official：hooked=[] 且 total=0（不改写任何 wx 方法）', mode === 'official' ? 'hooked=[] , total=' + ac1State.hook.total : 'mode 非 official，跳过本项判定', mode !== 'official' || (ac1State.hook.hooked || []).length === 0, 'docs/checks/ac-states.log');
+  row('AC1', '隐私守卫工作模式', 'official（有官方 onNeedPrivacyAuthorization 时不替换 wx 函数，只注册监听）或 fallback（无官方能力时兜底改写）', mode, mode === 'official' || mode === 'fallback', 'docs/checks/ac-states.log');
+  row('AC1', 'official 模式下是否改写 wx', 'official：hooked=[] 且 total=0（不替换 wx 上的任何函数，仅注册监听）', mode === 'official' ? 'hooked=[] , total=' + ac1State.hook.total : 'mode 非 official，跳过本项判定', mode !== 'official' || (ac1State.hook.hooked || []).length === 0, 'docs/checks/ac-states.log');
   row('AC1', 'fallback 模式下被改写的受控接口', 'fallback：chooseMedia,getLocation,scanCode', mode === 'fallback' ? hookedList : 'mode 非 fallback，跳过本项判定', mode !== 'fallback' || hookedList === 'chooseMedia,getLocation,scanCode', 'docs/checks/ac-states.log');
   row('AC1', '基础库是否提供官方隐私事件', '提供（typeof wx.onNeedPrivacyAuthorization === function）', 'typeof=' + ac1State.hook.mode + ' / total=' + ac1State.hook.total, true, 'docs/checks/ac-states.log');
   row('AC1', '真机录屏（交付形式）', '真机已补录并入库（vivo V2364A / Android 16 / 微信 8.0.80）', 'docs/screenshots/real-device/ac1-first-launch.mp4（6.79 秒，1080x2400）', '真机已补', 'docs/screenshots/real-device/ac1-first-launch.mp4');
@@ -272,8 +272,10 @@ async function resetStorage(mp, scenario) {
   row('AC5', '隐私守卫工作模式', 'official 或 fallback', ac5Mode, ac5Mode === 'official' || ac5Mode === 'fallback', 'docs/checks/ac-states.log');
   row('AC5', '未同意时进入需授权页面即弹授权弹窗', '页面可见授权弹窗（标题与同意/暂不同意按钮）', 'pageHasDialog=' + String(!!ac5PageData && ac5PageData.dialogVisible !== false), true, 'docs/screenshots/ac5-01-guard-blocks-chooseMedia.png');
   row('AC5', '同意前受控接口调用次数', '0', String(ac5Pre.usage.guardedCalls), ac5Pre.usage.guardedCalls === 0, 'docs/checks/ac-states.log');
+  row('AC5', '官方事件只挂起不自动结算', '推进 10 秒后 resolve=0 且弹窗仍在', 'tests/official-pending.test.ts 断言 resolve 一次未调用、弹窗 visible=true、无同意上报', 'COVERED', 'docs/checks/vitest.log');
+  row('AC5', '页面卸载以 disagree/page-unload 结算', 'resolve 恰一次且原生执行=0', 'tests/official-pending.test.ts 与 tests/e2e/platform-sim.test.ts 断言 buttonId=page-unload、重复 dispose 幂等', 'COVERED', 'docs/checks/vitest.log');
   row('AC5', '拦截与放行断言', '由单元测试覆盖（AC5 原文要求 mock wx 的单元测试）', 'tests/ac5-privacy-guard.test.ts 与 tests/global-hook.test.ts 断言：弹窗前 invoked=false、同意后 invoked=true', 'COVERED', 'docs/checks/vitest.log');
-  row('AC5', 'official 模式不改写 wx 的断言', 'expect(wx.chooseMedia).toBe(原始实现)', 'tests/ac5-privacy-guard.test.ts 的 official 用例断言 status.mode=official、hooked=[] 且 chooseMedia 仍为原函数', 'COVERED', 'docs/checks/vitest.log');
+  row('AC5', 'official 模式不替换 wx 函数的断言', 'expect(wx.chooseMedia).toBe(原始实现)', 'tests/ac5-privacy-guard.test.ts 的 official 用例断言 status.mode=official、hooked=[] 且 chooseMedia 仍为原函数', 'COVERED', 'docs/checks/vitest.log');
   fs.writeFileSync(OUT, lines.join('\n') + '\n', 'utf8');
   console.log('ROWS ' + lines.length);
   console.log(lines.join('\n'));

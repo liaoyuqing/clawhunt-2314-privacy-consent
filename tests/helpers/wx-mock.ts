@@ -80,7 +80,7 @@ export function installWxMock(options?: {
   /**
    * 是否模拟运行环境提供官方 wx.onNeedPrivacyAuthorization。
    * 默认 false：模拟离线 / 旧基础库环境，守卫会走兜底改写分支。
-   * 设为 true 可模拟真机（official 模式，守卫只注册官方事件、不改写任何 wx 方法）。
+   * 设为 true 可模拟真机（official 模式，守卫只注册官方事件、不替换 wx 上的任何函数，只注册官方事件监听）。
    */
   hasOfficialEvent?: boolean;
 }): WxMock {

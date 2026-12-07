@@ -55,7 +55,7 @@ export function createPrivacyService(scenario?: MockScenario): PrivacyService {
 export function bootPrivacyService(service: PrivacyService): Promise<StartupDecision | null> {
   const surface = wxSurface();
   // 特性探测：运行环境是否提供官方 wx.onNeedPrivacyAuthorization。
-  // 官方能力强（真机 / 新基础库）→ 只注册官方事件，绝不改写 wx；
+  // 官方能力强（真机 / 新基础库）→ 只注册官方事件，不替换 wx 上的任何函数，只注册官方事件监听；
   // 只有拿不到官方能力（mock / 离线 / 旧基础库）才兜底改写受控接口。
   const hasOfficialPrivacyEvent = typeof surface.onNeedPrivacyAuthorization === 'function';
   const status = service.guard.install(surface, hasOfficialPrivacyEvent ? undefined : wxHookHost());

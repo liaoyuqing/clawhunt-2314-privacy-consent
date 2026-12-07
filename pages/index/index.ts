@@ -37,6 +37,10 @@ Page({
   onShow() {
     this.refreshStatus();
   },
+  /** 页面卸载 / 被 reLaunch 替换：结算仍挂起的官方授权，避免原调用永久挂起。 */
+  onUnload() {
+    getPrivacyService().guard.dispose("page-unload");
+  },
   refreshStatus() {
     const service = getPrivacyService();
     const consented = service.guard.hasValidConsent();

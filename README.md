@@ -119,7 +119,7 @@ npm run e2e        # 等价于 vitest run tests/e2e
 - 只有收到 `resolve({ event: 'agree', buttonId })` 才执行原生实现；收到 `resolve({ event: 'disagree' })` 则原调用 `fail`，原生实现一次都不会执行；
 - 同一轮等待中重复触发复用同一个 `resolve`，平台不会产生第二次授权轮次。
 
-`tests/e2e/platform-sim.test.ts` 用真实页面配置（`pages/index`、`pages/privacy/consent`、`pages/activity/publish`）驱动 AC1/AC2/AC3/AC5 的状态迁移：首启先跳授权页 → 暂不同意进受限 → 报名入口弹窗且不跳页 → 同意后跳转并上报 1 次 → 发布页 `chooseMedia` 先触发守卫。另含拒绝时原生未执行、3000ms 超时后迟到同意不放行、同一接口重复触发只弹一次窗。
+`tests/e2e/platform-sim.test.ts` 用真实页面配置（`pages/index`、`pages/privacy/consent`、`pages/activity/publish`）驱动 AC1/AC2/AC3/AC5 的状态迁移：首启先跳授权页 → 暂不同意进受限 → 报名入口弹窗且不跳页 → 同意后跳转并上报 1 次 → 发布页 `chooseMedia` 先触发守卫。另含拒绝时原生未执行、官方事件只挂起不自动倒计时、页面卸载以 disagree/page-unload 结算、同一接口重复触发只弹一次窗。
 
 每一步向 `docs/checks/e2e-transcript.log` 追加一行纯文本 `PASS <编号> <状态>`，共 18 行；不含时间戳、随机数、设备信息，重跑逐字节一致（可自行计算文件哈希对比）。因此审阅者不需要真机即可复算 official 分支的状态迁移；真机录屏仍作为真实微信客户端行为的补充证据。
 
@@ -129,20 +129,25 @@ npm run e2e        # 等价于 vitest run tests/e2e
 
 | 模式 | 触发条件 | 守卫行为 | wx 是否被改写 |
 | --- | --- | --- | --- |
-| `official` | `typeof wx.onNeedPrivacyAuthorization === 'function'`（真机 / 新基础库） | 只注册官方隐私授权事件，事件到来时弹自定义弹窗，同意后 `resolve({ buttonId, event: 'agree' })` 让原调用继续，拒绝则 `resolve({ event: 'disagree' })` 并 toast | **不改写任何 wx 方法**，`wx.chooseMedia` 仍是原函数 |
+| `official` | `typeof wx.onNeedPrivacyAuthorization === 'function'`（真机 / 新基础库） | 只注册官方隐私授权事件，事件到来时弹自定义弹窗，同意后 `resolve({ buttonId, event: 'agree' })` 让原调用继续，拒绝则 `resolve({ event: 'disagree' })` 并 toast | **不替换 `wx` 上的任何函数**：只注册 `wx.onNeedPrivacyAuthorization` 监听；隐私接口的拦截与事件触发由基础库在调用点完成，守卫只负责给平台回 `resolve` |
 | `fallback` | 运行环境没有官方事件（离线 / 旧基础库 / 单元测试） | 兜底改写受控接口：未同意时绝不触达原生实现，改走授权弹窗；同意且再次校验状态后才透传原实现 | 改写 `chooseMedia` / `getLocation` / `scanCode`（`getPhoneNumber` 无同名 wx 方法时记为 absent） |
 | `none` | 既无官方事件，也没有可改写的宿主 | 只保留显式 `runGuarded` 兼容入口 | 不改写 |
 
 模式由 `services/privacy-service.ts` 在启动时特性探测后决定，并写入 `guard.hookStatus().mode`，
 页面与证据日志都从 `getApp().globalData.privacyHookStatus()` 读取，读者可据此确认生产环境走的是 `official`。
 
+平台只在**本地无有效同意**时才触发 `onNeedPrivacyAuthorization`；已同意时原始调用直接透传，
+守卫不会重复弹窗，也不会在已同意后继续拦截调用链。
+
 - 保存/还原（仅 fallback）：`utils/privacy-hook.ts` 的 `installPrivacyHooks(host, delegate)` 返回 `{ snapshots, absent, failed }`，
   每条 snapshot 保存 `original`；`restorePrivacyHooks(host, snapshots)` 逐个校验 `host[name] === hooked` 后才写回原实现。
 - 幂等：改写后的函数带 `__privacyGuardHooked__` 标记，重复 install 不会二次包装。
 - fail-closed：每次放行判定都现读 `hasValidConsent()`，读取异常一律按「未同意」处理；等待授权期间状态被撤销也不会放行。
-- official 模式超时 fail-closed：官方事件到达后若用户在 `OFFICIAL_EVENT_TIMEOUT_MS = 3000` 内没有完成确认，
-  守卫清掉等待中的定时器、把持有的 `resolve` 以 `{ event: 'disagree' }` 结束并记 `official event timeout，按拒绝处理`，
-  原调用不会挂死；超时后迟到的授权结果一律忽略（不二次 resolve、不放行）。定时器通过 `GuardTimers` 注入，单测用假时钟断言。
+- official 模式只挂起、不倒计时：官方事件到达后守卫把平台给的 `resolve` 挂起，等用户在模态弹窗里选
+  「同意并继续」或「暂不同意」；不注册超时定时器，也不会静默替用户拒绝。
+- 页面卸载结算：`guard.dispose(buttonId = 'page-unload')` 在页面 `onUnload` / 小程序 `onHide` 时调用，
+  把仍挂起的 `resolve` 恰一次以 `{ event: 'disagree', buttonId: 'page-unload' }` 结束并关闭未结算弹窗，
+  保证原调用不挂死、也不残留 pending；重复调用幂等。
 - 兼容入口：`guard.runGuarded(apiName, invoke)` 保留给不方便走全局接口的调用点，但不再是唯一防线。
 - 弹窗同意按钮的 `open-type` 是条件绑定：只有 `nativeAgreeSupported`（`wx.canIUse('button.open-type.agreePrivacyAuthorization')`）
   为真时才渲染 `agreePrivacyAuthorization`，兜底 / 离线 / 单测环境为空串，按钮只走 `bindtap`，不会双重处理。
@@ -198,13 +203,13 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（17 个测试文件 / 85 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（17 个测试文件 / 81 个用例全绿，退出码 0）；
 - `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（18 行 PASS，`npm run e2e` 复算，重跑逐字节一致）；
 - `tests/restricted-entry.test.ts`：受限模式下首页四个需授权入口先弹窗不跳转、报名页取手机号失败有可见提示的用例；
 - `tests/restricted-flow.test.ts`：AC2 完整流程的离线用例 6 条（暂不同意 → 受限浏览放行 → 入口弹窗不跳转 → 同意后继续 → 受控接口 0 次/上报恰好 1 次 → 拒绝后可再次触发授权）；
 - `tests/home-blocked.test.ts`：首页安全用例（启动确认前不渲染、未同意时受限且全程不调用隐私接口、公开内容照常加载、已同意恢复 normal）；
 - `tests/official-callback-contract.test.ts`：official 回调契约用例（官方双参数签名、只回传 { event, buttonId }、从不返回 Promise）；
-- `tests/official-timeout.test.ts`：official 模式 3 秒超时 fail-closed、迟到授权结果忽略、提前同意清定时器、兜底弹窗不带 open-type 的用例；
+- `tests/official-pending.test.ts`：official 模式事件只挂起（推进 10 秒不 resolve）、`dispose()` 以 disagree/page-unload 结算一次、已同意时 `ensureConsent` 直接放行的用例；
 - `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
 - `docs/checks/build.log`：TDesign 组件构建实跑输出（`node scripts/copy-tdesign.mjs`，退出码 0）；
 - `docs/checks/ac-states.log`：每条 AC 的状态项、期望值、实测值与判定（纯文本，可直接核对，字段：AC / 状态项 / 期望值 / 实测值 / 判定 / 证据文件）；

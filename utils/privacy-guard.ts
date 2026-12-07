@@ -32,7 +32,7 @@ export interface GuardLogger {
 
 /**
  * 守卫内部定时器的注入点：生产环境用全局 setTimeout，
- * 单元测试可传入假时钟，确定性地断言超时路径。
+ * 单元测试可传入假时钟，确定性地断言原生确认计时路径。
  */
 export interface GuardTimers {
   setTimeout(handler: () => void, ms: number): number;
@@ -50,12 +50,6 @@ const defaultTimers: GuardTimers = {
     clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
   },
 };
-
-/**
- * official 模式下等待用户完成原生授权的上限（毫秒）。
- * 取 3000 而不是更短：真机首帧渲染 + 用户阅读摘要通常要一两秒。
- */
-export const OFFICIAL_EVENT_TIMEOUT_MS = 3000;
 
 const silentLogger: GuardLogger = {
   info: () => undefined,
@@ -106,7 +100,8 @@ const API_LABELS: Record<GuardedApiName, string> = {
 
 /**
  * 隐私守卫工作模式：
- * - official：运行环境提供官方 wx.onNeedPrivacyAuthorization，只注册官方事件，绝不改写任何 wx 方法（真机 / 新基础库）；
+ * - official：运行环境提供官方 wx.onNeedPrivacyAuthorization，只注册官方事件监听，
+ *   不替换 wx 上的任何函数；隐私接口的拦截与事件触发由基础库在调用点完成（真机 / 新基础库）；
  * - fallback：没有官方事件能力（mock / 离线 / 旧基础库），才兜底改写受控接口；
  * - none：既没有官方事件，也没有可兜底改写的接口。
  */
@@ -163,12 +158,8 @@ export class PrivacyGuard {
   private nativeResolveListeners: Array<(arg: { event: string; buttonId: string }) => void> = [];
   /** 该运行环境是否支持原生 agreePrivacyAuthorization 能力 */
   private nativeAgreeSupported = false;
-  /** 真机上等待原生确认的定时器 */
-  private nativeConfirmTimer: ReturnType<typeof setTimeout> | null = null;
-  /** official 模式下等待原生授权结果的定时器句柄（可注入时钟） */
-  private officialTimer: number | null = null;
-  /** 本轮 official 等待是否已超时：超时后迟到的授权结果一律忽略，不得放行。 */
-  private officialWaitExpired = false;
+  /** 真机上等待原生确认的定时器（可注入时钟） */
+  private nativeConfirmTimer: number | null = null;
 
   constructor(options: PrivacyGuardOptions) {
     this.api = options.api;
@@ -180,8 +171,8 @@ export class PrivacyGuard {
   }
 
   /**
-   * 按运行环境能力装配守卫：有官方 wx.onNeedPrivacyAuthorization 时只注册官方事件，
-   * 不改写任何 wx 方法（mode=official）；没有官方能力时才用 host 兜底改写受控接口
+   * 按运行环境能力装配守卫：有官方 wx.onNeedPrivacyAuthorization 时只注册官方事件监听，
+   * 不替换 wx 上的任何函数（mode=official）；没有官方能力时才用 host 兜底改写受控接口
    * （mode=fallback）；两者都不具备时 mode=none，仅保留显式 runGuarded。
    */
   install(wxApi: WxPrivacySurface, host?: ControlledApiHost): HookStatus {
@@ -199,10 +190,6 @@ export class PrivacyGuard {
         // 任何 Promise，也没有 reject —— 它不是自造的 Promise 协议。
         this.pendingNativeResolve = resolveToPlatform;
         this.logger.info('wx.onNeedPrivacyAuthorization 触发：' + JSON.stringify(event));
-        // 上一轮已超时：这是平台发起的新的授权请求，重新开始一轮等待。
-        if (this.officialWaitExpired) {
-          this.logger.warn('上一轮 official 等待已超时，本次请求重新开始计时');
-        }
         // 每次判定都现读同意状态，不跨调用缓存；读取异常按未同意处理（fail-closed）。
         if (this.safeHasValidConsent()) {
           this.resolveNativeAuthorization();
@@ -218,8 +205,8 @@ export class PrivacyGuard {
             policyVersion: this.policyVersion,
           });
         }
-        // 官方事件已到达、我们手里握着 resolve：用户迟迟不确认时按拒绝结束，避免原调用永久挂起。
-        this.startOfficialEventTimeout();
+        // 事件已到达、我们手里握着 resolve：只挂起等待，由用户在模态弹窗里选
+        // 「同意并继续」或「暂不同意」；这里不倒计时，也不静默替用户拒绝。
       };
       if (typeof wxApi.onNeedPrivacyAuthorization === 'function') {
         wxApi.onNeedPrivacyAuthorization(this.nativeHandler);
@@ -301,10 +288,8 @@ export class PrivacyGuard {
     if (this.nativeHandler && wxApi.offNeedPrivacyAuthorization) {
       wxApi.offNeedPrivacyAuthorization(this.nativeHandler);
     }
-    this.clearOfficialEventTimeout();
     // 卸载时若还有等待中的官方回调，按拒绝结束，避免调用方永远等不到结果。
     this.rejectNativeAuthorization('guard-uninstalled');
-    this.officialWaitExpired = false;
     this.nativeHandler = null;
     this.installed = false;
     this.wxApi = null;
@@ -477,11 +462,6 @@ export class PrivacyGuard {
     buttonId: string,
     source: 'js' | 'native' = 'js'
   ): Promise<{ ok: boolean; consentId: string }> {
-    // 本轮 official 等待已经超时：迟到的授权结果不得二次 resolve，也不得放行。
-    if (this.officialWaitExpired) {
-      this.logger.warn('official event 已超时，忽略迟到的授权结果');
-      return { ok: false, consentId: 'official-timeout-expired' };
-    }
     if (source === 'native') {
       this.clearNativeConfirmTimer();
       return this.reportAgreement(scene, buttonId);
@@ -504,7 +484,7 @@ export class PrivacyGuard {
    */
   private startNativeConfirmTimer(scene: ConsentScene, buttonId: string): void {
     this.clearNativeConfirmTimer();
-    this.nativeConfirmTimer = setTimeout(() => {
+    this.nativeConfirmTimer = this.timers.setTimeout(() => {
       this.nativeConfirmTimer = null;
       if (this.agreementReported || this.dialogSettled) return;
       const wxApi = this.wxApi;
@@ -522,45 +502,24 @@ export class PrivacyGuard {
   }
 
   private clearNativeConfirmTimer(): void {
-    if (this.nativeConfirmTimer) {
-      clearTimeout(this.nativeConfirmTimer);
+    if (this.nativeConfirmTimer !== null) {
+      this.timers.clearTimeout(this.nativeConfirmTimer);
       this.nativeConfirmTimer = null;
     }
   }
 
   /**
-   * official 模式下的超时兜底：事件已到达、resolve 握在手里后开始计时。
-   * 超时仍未收到用户确认，就按拒绝结束等待，并保证后续迟到的授权结果是幂等空操作。
+   * 页面卸载 / 小程序 onHide 时的结算：把仍挂起的官方 resolve 以
+   * { event: 'disagree', buttonId } 结算一次，并关闭尚未结算的弹窗。
+   * 这是唯一会替用户结束等待的路径：不靠倒计时，只在页面确实离开时兜底，
+   * 保证原调用不会永久挂起，也不残留 pending 回调。
    */
-  private startOfficialEventTimeout(): void {
-    if (this.hookMode !== 'official' || !this.pendingNativeResolve) return;
-    this.clearOfficialEventTimeout();
-    this.officialWaitExpired = false;
-    this.officialTimer = this.timers.setTimeout(() => {
-      this.officialTimer = null;
-      const resolve = this.pendingNativeResolve;
-      if (!resolve) return;
-      this.pendingNativeResolve = null;
-      this.officialWaitExpired = true;
-      this.clearNativeConfirmTimer();
-      this.logger.warn('official event timeout，按拒绝处理');
-      try {
-        resolve({ event: 'disagree', buttonId: 'official-timeout' });
-      } catch (e) {
-        this.logger.warn('official 事件超时后 resolve 异常：' + String(e));
-      }
-      // 弹窗一并结算为拒绝，页面不会停在等待态。
+  dispose(buttonId = 'page-unload'): void {
+    this.clearNativeConfirmTimer();
+    this.rejectNativeAuthorization(buttonId);
+    if (this.dialogPromise) {
       this.dialogSettled = true;
-      if (this.dialogPromise) {
-        this.settleDialog({ agreed: false, buttonId: 'official-timeout', event: 'timeout' });
-      }
-    }, OFFICIAL_EVENT_TIMEOUT_MS);
-  }
-
-  private clearOfficialEventTimeout(): void {
-    if (this.officialTimer !== null) {
-      this.timers.clearTimeout(this.officialTimer);
-      this.officialTimer = null;
+      this.settleDialog({ agreed: false, buttonId, event: 'unload' });
     }
   }
 
@@ -602,7 +561,6 @@ export class PrivacyGuard {
     if (this.dialogSettled) return;
     this.dialogSettled = true;
     this.clearNativeConfirmTimer();
-    this.clearOfficialEventTimeout();
     // 用户点了「暂不同意」：官方事件来不及到达也必须结束等待，否则原调用会一直挂着。
     this.rejectNativeAuthorization(buttonId);
     this.settleDialog({ agreed: false, buttonId, event: 'reject' });
@@ -615,9 +573,6 @@ export class PrivacyGuard {
   resetAgreementGate(): void {
     this.agreementReported = false;
     this.dialogSettled = false;
-    // 新一轮授权页：上一轮的超时标记与定时器到此为止，不得继续拦住新的同意。
-    this.clearOfficialEventTimeout();
-    this.officialWaitExpired = false;
   }
 
   /** 指引版本变更时，重新授权一律按 version_update 场景上报。 */
@@ -634,7 +589,6 @@ export class PrivacyGuard {
   }
 
   private resolveNativeAuthorization(): void {
-    this.clearOfficialEventTimeout();
     const resolve = this.pendingNativeResolve;
     this.pendingNativeResolve = null;
     const arg = { event: 'agree', buttonId: 'agree-privacy-authorization' };
@@ -676,9 +630,6 @@ export class PrivacyGuard {
     if (this.dialogPromise) return this.dialogPromise;
     this.agreementReported = false;
     this.dialogSettled = false;
-    // 新一轮等待重新计时：上一轮超时标记只对上一轮生效。
-    this.officialWaitExpired = false;
-    this.clearOfficialEventTimeout();
     // nativeAgreeSupported 决定弹窗按钮是否带 open-type，兜底模式下必须为空。
     this.bus.show({ ...request, nativeAgreeSupported: this.nativeAgreeSupported });
     this.dialogPromise = new Promise<DialogDecision>((resolve) => {

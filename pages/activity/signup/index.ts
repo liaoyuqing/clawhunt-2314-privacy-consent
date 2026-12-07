@@ -15,6 +15,10 @@ Page({
   onLoad() {
     this.refreshCapability();
   },
+  /** 页面卸载：把仍挂起的官方授权 resolve 结算掉，不残留 pending 回调。 */
+  onUnload() {
+    getPrivacyService().guard.dispose("page-unload");
+  },
   /** 探测当前基础库是否支持 button open-type=getPhoneNumber，用于页面提示。 */
   refreshCapability() {
     let supported = false;

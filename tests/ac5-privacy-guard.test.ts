@@ -117,7 +117,7 @@ describe("AC5 隐私守卫：chooseMedia 前触发弹窗，同意后原调用继
     const status = h.guard.install(wxMock.surface);
 
     expect(status.mode).toBe("official");
-    // 官方模式下绝不改写 wx：chooseMedia 仍是原始函数
+    // 官方模式下不替换 wx 上的任何函数，只注册官方事件监听：chooseMedia 仍是原始函数
     expect(wxMock.surface.chooseMedia).toBe(originalChooseMedia);
     expect(status.hooked).toEqual([]);
     expect(wxMock.onNeedPrivacyAuthorizationCalls).toBe(1);

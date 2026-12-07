@@ -15,7 +15,7 @@ import {
 import { createFakePlatform, type FakePlatform } from "./platform-sim";
 import { pass, resetTranscript } from "./transcript";
 
-/** 固定步长推进的假时钟：避免 official 超时用例依赖真实等待。 */
+/** 固定步长推进的假时钟：避免原生确认计时过渡依赖真实等待。 */
 function createFakeTimers(): { timers: GuardTimers; advance(ms: number): void } {
   interface FakeTask {
     handler: () => void;
@@ -230,26 +230,27 @@ describe("平台级确定性 E2E：官方隐私事件驱动的状态迁移", () 
     pass("AC5-04", "暂不同意 resolve=disagree 原生执行=0 原调用=fail 弹窗关闭");
   });
 
-  it("AC5 3 秒超时：自动按拒绝结束，迟到的 agree 不再放行", async () => {
+  it("AC5 官方事件只挂起不自动结算，页面卸载时以 disagree/page-unload 结算一次", async () => {
     const page = newPage(publishConfig);
     page.onLoad();
     const pending = page.onTrigger();
     await flush();
-    fake.advance(3000);
+    // 弹窗是模态的：时钟推进 10 秒也不替用户做选择。
+    fake.advance(10000);
     await flush();
-    await pending;
-    expect(platform.resolutions.length).toBe(1);
-    expect(platform.resolutions[0].event).toBe("disagree");
-    expect(platform.resolutions[0].buttonId).toBe("official-timeout");
+    expect(platform.resolutions).toEqual([]);
+    expect(harness.bus.getState().visible).toBe(true);
     expect(platform.natives).toEqual([]);
-    pass("AC5-05", "超时=3000ms 自动 resolve=disagree 原生执行=0");
+    pass("AC5-05", "事件到达后推进 10s 不自动结算 resolve=0 弹窗仍在");
 
-    const late = await harness.guard.onDialogAgree("on_demand", "agree-privacy-authorization", "native");
-    expect(late.ok).toBe(false);
-    expect(late.consentId).toBe("official-timeout-expired");
+    page.onUnload();
+    await pending;
+    await flush();
+    expect(platform.resolutions).toEqual([{ event: "disagree", buttonId: "page-unload" }]);
     expect(platform.natives).toEqual([]);
-    expect(harness.state.consents.length).toBe(0);
-    pass("AC5-06", "超时后迟到 agree 被拒 consentId=official-timeout-expired 上报=0");
+    expect(harness.bus.getState().visible).toBe(false);
+    expect(page.data.nativeResult).toBe("fail");
+    pass("AC5-06", "页面卸载 dispose resolve=disagree/page-unload 恰一次 原生执行=0");
   });
 
   it("AC5 同一接口重复触发：只弹一次窗，同意后全部放行一次", async () => {

@@ -12,7 +12,7 @@ PASS AC5-01 受控接口 chooseMedia 先触发官方事件 api=chooseMedia trigg
 PASS AC5-02 同意前 原生实现执行=0 授权弹窗=1
 PASS AC5-03 同意后 原生执行=1 原调用返回=1 个临时文件 resolve=agree 一次
 PASS AC5-04 暂不同意 resolve=disagree 原生执行=0 原调用=fail 弹窗关闭
-PASS AC5-05 超时=3000ms 自动 resolve=disagree 原生执行=0
-PASS AC5-06 超时后迟到 agree 被拒 consentId=official-timeout-expired 上报=0
+PASS AC5-05 事件到达后推进 10s 不自动结算 resolve=0 弹窗仍在
+PASS AC5-06 页面卸载 dispose resolve=disagree/page-unload 恰一次 原生执行=0
 PASS AC5-07 同一轮重复触发=2 次 授权弹窗=1 次
 PASS AC5-08 同意 resolve=1 次 两次原调用均放行 原生执行=2
