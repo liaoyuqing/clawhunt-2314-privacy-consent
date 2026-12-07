@@ -6,10 +6,10 @@ $ npm run e2e
 
  RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
 
- ✓ tests/e2e/platform-sim.test.ts (6 tests) 165ms
+ ✓ tests/e2e/platform-sim.test.ts (6 tests) 177ms
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  23:38:58
-   Duration  380ms (tests 80%, transform 10%, import 9%, worker 2%)
+   Start at  00:10:03
+   Duration  369ms (tests 84%, transform 8%, import 7%, worker 1%)
 EXIT=0

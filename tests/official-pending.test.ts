@@ -36,7 +36,7 @@ function createFakeClock() {
   };
 }
 
-describe("official 模式：官方事件只挂起，不自动结算；页面卸载时兜底", () => {
+describe("official 模式：官方事件只挂起，不自动结算；页面卸载只放弃挂起", () => {
   let wxMock: WxMock;
 
   beforeEach(() => {
@@ -70,17 +70,34 @@ describe("official 模式：官方事件只挂起，不自动结算；页面卸�
     expect(h.guard.hasValidConsent()).toBe(false);
   });
 
-  it("dispose()：挂起的 resolve 恰一次以 disagree/page-unload 结算，弹窗关闭且幂等", () => {
+  it("dispose()：放弃挂起的 resolve（调用 0 次、pending 清空），不伪造用户拒绝，且幂等", () => {
     const { h } = officialHarness();
     wxMock.triggerNeedPrivacyAuthorization();
+    expect(h.guard.hasPendingNativeResolve()).toBe(true);
 
     h.guard.dispose();
 
-    expect(wxMock.nativeResolutions).toEqual([
-      { event: "disagree", buttonId: "page-unload" },
-    ]);
+    // 页面卸载不是用户选择：既不能 resolve(disagree)，也不能 resolve(agree)。
+    expect(wxMock.nativeResolutions).toEqual([]);
+    expect(h.guard.hasPendingNativeResolve()).toBe(false);
     expect(h.bus.getState().visible).toBe(false);
     expect(getPrivacyUsage().consentPosts).toBe(0);
+
+    h.guard.dispose();
+    expect(wxMock.nativeResolutions).toEqual([]);
+    expect(h.guard.hasPendingNativeResolve()).toBe(false);
+  });
+
+  it("用户点「暂不同意」：恰一次 { disagree, buttonId }，dispose 不再追加", () => {
+    const { h } = officialHarness();
+    wxMock.triggerNeedPrivacyAuthorization();
+
+    h.guard.onDialogReject("reject-privacy-authorization");
+
+    expect(wxMock.nativeResolutions).toEqual([
+      { event: "disagree", buttonId: "reject-privacy-authorization" },
+    ]);
+    expect(h.guard.hasPendingNativeResolve()).toBe(false);
 
     h.guard.dispose();
     expect(wxMock.nativeResolutions).toHaveLength(1);

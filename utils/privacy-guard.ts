@@ -466,12 +466,25 @@ export class PrivacyGuard {
       this.clearNativeConfirmTimer();
       return this.reportAgreement(scene, buttonId);
     }
-    if (!this.nativeAgreeSupported) {
+    const wxApi = this.wxApi;
+    if (!this.nativeAgreeSupported || !wxApi) {
       // 离线 / 单元测试环境没有原生能力：由 JS 路径直接产生同意行为。
       this.logger.info('JS 同意路径（无原生能力环境）直接上报同意');
       return this.reportAgreement(scene, buttonId);
     }
-    // 真机上以原生 agreePrivacyAuthorization 事件为准：
+    let setting: PrivacySetting = { needAuthorization: false, needPrivacyAuthorization: false };
+    try {
+      setting = await this.readPrivacySetting(wxApi);
+    } catch (e) {
+      setting = { needAuthorization: false, needPrivacyAuthorization: false };
+    }
+    if (!setting.needAuthorization) {
+      // 能力可用但当前不需要授权：平台不会再触发 bindagreeprivacyauthorization，
+      // 只等原生回调会永远等不到，因此由 JS 路径完成同意。
+      this.logger.info('JS 同意路径：当前无需原生授权，直接上报同意');
+      return this.reportAgreement(scene, buttonId);
+    }
+    // 真机上确实需要授权时以原生 agreePrivacyAuthorization 事件为准：
     // 用户在微信隐私弹窗点「拒绝」时该事件不会到达，JS 路径不得替他同意。
     this.logger.info('JS 同意路径已登记，等待原生 agreePrivacyAuthorization 事件');
     this.startNativeConfirmTimer(scene, buttonId);
@@ -509,18 +522,28 @@ export class PrivacyGuard {
   }
 
   /**
-   * 页面卸载 / 小程序 onHide 时的结算：把仍挂起的官方 resolve 以
-   * { event: 'disagree', buttonId } 结算一次，并关闭尚未结算的弹窗。
-   * 这是唯一会替用户结束等待的路径：不靠倒计时，只在页面确实离开时兜底，
-   * 保证原调用不会永久挂起，也不残留 pending 回调。
+   * 页面卸载 / 小程序 onHide 时的清理：清掉确认计时器、关闭未结算弹窗、
+   * 放弃手里挂起的官方 resolve（置空并记日志），但**不调用 resolve**。
+   *
+   * 用户没有做过的选择不能由卸载代做：结算成 disagree 等于替用户拒绝，
+   * 还会让原调用拿到一个用户从未表达的结论。这里只解除引用，避免把
+   * 页面生命周期当成用户意图；重复调用幂等。
    */
   dispose(buttonId = 'page-unload'): void {
     this.clearNativeConfirmTimer();
-    this.rejectNativeAuthorization(buttonId);
+    if (this.pendingNativeResolve) {
+      this.pendingNativeResolve = null;
+      this.logger.warn('页面卸载，放弃挂起回调，不伪造用户选择：' + buttonId);
+    }
     if (this.dialogPromise) {
       this.dialogSettled = true;
-      this.settleDialog({ agreed: false, buttonId, event: 'unload' });
+      this.settleDialog({ agreed: false, buttonId, event: 'cancelled' });
     }
+  }
+
+  /** 是否仍握着一个未结算的官方 resolve（页面卸载后应为 false）。 */
+  hasPendingNativeResolve(): boolean {
+    return this.pendingNativeResolve !== null;
   }
 
   /** 主动结束手里握着的官方 resolve（用户拒绝 / 撤销 / 销毁），迟到的同意不会再放行。 */

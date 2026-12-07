@@ -65,9 +65,9 @@ describe("离线可复现：不依赖原生 open-type 属性也能产生同意�
     expect(getCallsByUrl(PRIVACY_API.consents)).toHaveLength(1);
   });
 
-  it("原生能力可用时 JS 路径不代用户同意，等待原生事件", async () => {
+  it("原生能力可用且确实需要授权时，JS 路径不代用户同意，等待原生事件", async () => {
     uninstallWxMock();
-    wxMock = installWxMock({ nativeAgreeSupported: true });
+    wxMock = installWxMock({ nativeAgreeSupported: true, needAuthorization: true });
     const h = createHarness({ nativeConfirmDelayMs: 60000 });
     h.guard.install(wxMock.surface, wxMock.host);
 
@@ -81,12 +81,15 @@ describe("离线可复现：不依赖原生 open-type 属性也能产生同意�
     expect(getCallsByUrl(PRIVACY_API.consents)).toHaveLength(1);
   });
 
-  it("授权页同时具备 JS 同意入口与原生事件入口", () => {
+  it("授权页同时具备 JS 同意入口与原生事件入口，open-type 由探测结果决定", () => {
     const wxml = readFileSync(join(repoRoot, "pages/privacy/consent/index.wxml"), "utf8");
     const ts = readFileSync(join(repoRoot, "pages/privacy/consent/index.ts"), "utf8");
-    expect(wxml).toContain('open-type="agreePrivacyAuthorization"');
+    expect(wxml).toContain('open-type="{{openType}}"');
+    expect(wxml).not.toContain('open-type="agreePrivacyAuthorization"');
     expect(wxml).toContain('bindagreeprivacyauthorization="onAgreePrivacyAuthorization"');
     expect(wxml).toContain('bindtap="onAgreeTap"');
+    expect(ts).toContain("prepareAgreeButton");
+    expect(ts).toContain("completeAgree");
     expect(ts).toContain("onAgreeTap");
     expect(ts).toContain("onAgreePrivacyAuthorization");
   });

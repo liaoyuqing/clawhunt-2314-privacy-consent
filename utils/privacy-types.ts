@@ -54,12 +54,56 @@ export interface DialogRequest {
   nativeAgreeSupported?: boolean;
 }
 
+/** 探测 open-type 所需的最小 wx 能力面，便于单元测试注入。 */
+export interface PrivacyOpenTypeProbe {
+  canIUse?(schema: string): boolean;
+  getPrivacySetting(opts: {
+    success: (res: PrivacySetting) => void;
+    fail?: (err: unknown) => void;
+  }): void;
+}
+
 /**
- * 弹窗同意按钮的 open-type：只有原生能力可用时才返回 agreePrivacyAuthorization，
- * 兜底 / 离线 / 单元测试环境返回空串，按钮退化成普通按钮，避免双重处理。
+ * 弹窗同意按钮的 open-type：必须同时满足「基础库支持原生按钮」与
+ * 「当前确实需要隐私授权」两个条件，才绑定 agreePrivacyAuthorization。
+ *
+ * 只判断 canIUse 不够：若本地已有有效同意，平台不会再触发
+ * bindagreeprivacyauthorization，按钮会永远等不到回调。此时返回空串，
+ * 按钮退化为普通 bindtap，由 JS 路径完成同意。
+ *
+ * 探测失败、超时或 wx 能力缺失一律按 false 处理（不绑 open-type）。
  */
-export function dialogOpenType(nativeAgreeSupported: boolean | undefined): string {
-  return nativeAgreeSupported ? 'agreePrivacyAuthorization' : '';
+export async function dialogOpenType(
+  nativeAgreeSupported: boolean | undefined,
+  probe?: PrivacyOpenTypeProbe
+): Promise<string> {
+  if (!nativeAgreeSupported) return '';
+  let api: PrivacyOpenTypeProbe | undefined = probe;
+  if (!api) {
+    try {
+      api = (wx as unknown as PrivacyOpenTypeProbe) || undefined;
+    } catch (e) {
+      api = undefined;
+    }
+  }
+  if (!api || typeof api.getPrivacySetting !== 'function') return '';
+  try {
+    const needAuthorization = await new Promise<boolean>((resolve) => {
+      let settled = false;
+      const finish = (value: boolean): void => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+      api!.getPrivacySetting({
+        success: (res) => finish(!!(res && res.needAuthorization)),
+        fail: () => finish(false),
+      });
+    });
+    return needAuthorization ? 'agreePrivacyAuthorization' : '';
+  } catch (e) {
+    return '';
+  }
 }
 
 export interface DialogDecision {

@@ -1,6 +1,6 @@
 import { getPrivacyService } from "../../../services/privacy-service";
 import { wxSurface } from "../../../utils/wx-surface";
-import type { ConsentScene } from "../../../utils/privacy-types";
+import { dialogOpenType, type ConsentScene } from "../../../utils/privacy-types";
 
 Page({
   data: {
@@ -9,6 +9,15 @@ Page({
     submitting: false,
     /** 防重复提交标记（不使用 disabled，避免取消原生 agreePrivacyAuthorization 事件） */
     reported: false,
+    /** 本轮是否已经完成同意结算：JS 与原生双通道只允许第一次生效。 */
+    settled: false,
+    /** JS 点击已登记，正在等待原生 agreePrivacyAuthorization 回调。 */
+    awaitingNative: false,
+    /**
+     * 同意按钮的 open-type：必须同时满足「基础库支持」与「当前确实需要授权」。
+     * 初始为空，onLoad 探测完成后才可能绑定，避免原生回调永远不来的死等。
+     */
+    openType: "",
     agreed: false,
     declined: false,
     policy: {
@@ -41,6 +50,13 @@ Page({
       .catch((err) => {
         service.logger.warn("指引摘要加载失败：" + String(err));
       });
+    void this.prepareAgreeButton();
+  },
+  /** 探测是否应绑定 open-type：能力可用 && wx.getPrivacySetting 返回 needAuthorization=true。 */
+  async prepareAgreeButton() {
+    const supported = typeof wx.canIUse === "function" && wx.canIUse("button.open-type.agreePrivacyAuthorization");
+    const openType = await dialogOpenType(supported, wxSurface());
+    this.setData({ openType });
   },
   /** 「查看完整指引」：打开微信隐私协议 + 跳转站内全文页。 */
   onOpenFullText() {
@@ -48,22 +64,33 @@ Page({
     service.guard.openPrivacyContract(wxSurface());
     wx.navigateTo({ url: "/pages/privacy/full/index" });
   },
-  /** 同意按钮点击：原生能力可用时以原生事件为准，否则走 JS 路径直接上报。 */
-  onAgreeTap() {
+  /**
+   * 同意按钮的唯一结算入口：bindtap 与 bindagreeprivacyauthorization 都走这里。
+   * 用 settled 标记保证双通道只结算一次；JS 先到时若仍需原生授权，只登记等待，
+   * 不替用户在微信隐私弹窗里做选择。
+   */
+  async completeAgree(buttonId: string, source: "js" | "native") {
+    if (this.data.settled) return;
+    if (source === "native" && this.data.openType !== "agreePrivacyAuthorization") return;
     this.setData({ submitting: true });
     const service = getPrivacyService();
-    void service.guard.onDialogAgree(this.data.scene, "agree-privacy-authorization", "js").then((result) => {
-      if (result.consentId === "awaiting-native-event") return;
-      this.onAgreeResult(result.ok);
-    });
+    const result = await service.guard.onDialogAgree(this.data.scene, buttonId, source);
+    if (result.consentId === "awaiting-native-event") {
+      // 原生事件尚未到达：不置 settled，让原生回调仍能完成；守卫的确认计时会复核隐私状态。
+      this.setData({ awaitingNative: true, submitting: false });
+      return;
+    }
+    if (this.data.settled) return;
+    this.setData({ settled: true, reported: true, awaitingNative: false });
+    this.onAgreeResult(result.ok);
+  },
+  /** 同意按钮点击：open-type 已绑定时登记等待原生事件，未绑定时由 JS 路径直接上报。 */
+  onAgreeTap() {
+    return this.completeAgree("agree-privacy-authorization", "js");
   },
   /** open-type=agreePrivacyAuthorization 的回调：在此上报一次 POST consents。 */
-  async onAgreePrivacyAuthorization() {
-    if (this.data.reported || this.data.agreed) return;
-    this.setData({ reported: true });
-    const service = getPrivacyService();
-    const result = await service.guard.onDialogAgree(this.data.scene, "agree-privacy-authorization", "native");
-    this.onAgreeResult(result.ok);
+  onAgreePrivacyAuthorization() {
+    return this.completeAgree("agree-privacy-authorization", "native");
   },
   onAgreeResult(ok: boolean) {
     this.setData({ agreed: ok, submitting: false });

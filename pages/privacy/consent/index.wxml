@@ -19,7 +19,7 @@
 
   <button
     class="btn-primary agree-btn"
-    open-type="agreePrivacyAuthorization"
+    open-type="{{openType}}"
     bindagreeprivacyauthorization="onAgreePrivacyAuthorization"
     bindtap="onAgreeTap"
   >同意并继续</button>

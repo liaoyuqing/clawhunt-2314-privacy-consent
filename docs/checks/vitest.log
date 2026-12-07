@@ -2,26 +2,27 @@ $ npx vitest run
 
  RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
 
- ✓ tests/consent-store.test.ts (3 tests) 5ms
- ✓ tests/startup-and-mock.test.ts (8 tests) 5ms
- ✓ tests/official-callback-contract.test.ts (3 tests) 6ms
- ✓ tests/reverse-control.test.ts (7 tests) 7ms
- ✓ tests/ac4-version-update.test.ts (3 tests) 7ms
- ✓ tests/ac3-consent-report.test.ts (3 tests) 8ms
- ✓ tests/safety-hardening.test.ts (6 tests) 9ms
- ✓ tests/ac1-startup-guard.test.ts (4 tests) 9ms
- ✓ tests/ac5-privacy-guard.test.ts (6 tests) 9ms
- ✓ tests/ac2-restricted-mode.test.ts (4 tests) 10ms
- ✓ tests/global-hook.test.ts (6 tests) 12ms
- ✓ tests/offline-consent-path.test.ts (5 tests) 12ms
- ✓ tests/home-blocked.test.ts (2 tests) 15ms
- ✓ tests/restricted-flow.test.ts (6 tests) 24ms
- ✓ tests/restricted-entry.test.ts (6 tests) 54ms
- ✓ tests/official-pending.test.ts (3 tests) 8ms
- ✓ tests/e2e/platform-sim.test.ts (6 tests) 166ms
+ ✓ tests/startup-and-mock.test.ts (8 tests) 4ms
+ ✓ tests/ac3-consent-report.test.ts (3 tests) 4ms
+ ✓ tests/ac5-privacy-guard.test.ts (6 tests) 6ms
+ ✓ tests/safety-hardening.test.ts (6 tests) 5ms
+ ✓ tests/ac4-version-update.test.ts (3 tests) 5ms
+ ✓ tests/official-pending.test.ts (4 tests) 7ms
+ ✓ tests/ac1-startup-guard.test.ts (4 tests) 7ms
+ ✓ tests/official-callback-contract.test.ts (3 tests) 8ms
+ ✓ tests/offline-consent-path.test.ts (5 tests) 9ms
+ ✓ tests/global-hook.test.ts (6 tests) 9ms
+ ✓ tests/ac2-restricted-mode.test.ts (4 tests) 7ms
+ ✓ tests/reverse-control.test.ts (7 tests) 10ms
+ ✓ tests/home-blocked.test.ts (2 tests) 17ms
+ ✓ tests/restricted-flow.test.ts (6 tests) 23ms
+ ✓ tests/restricted-entry.test.ts (6 tests) 22ms
+ ✓ tests/consent-store.test.ts (3 tests) 3ms
+ ✓ tests/agree-double-channel.test.ts (4 tests) 112ms
+ ✓ tests/e2e/platform-sim.test.ts (6 tests) 152ms
 
- Test Files  17 passed (17)
-      Tests  81 passed (81)
-   Start at  23:38:43
-   Duration  1.59s (import 32%, transform 32%, tests 28%, worker 7%)
+ Test Files  18 passed (18)
+      Tests  86 passed (86)
+   Start at  00:09:59
+   Duration  1.53s (transform 44%, tests 26%, import 23%, worker 6%)
 EXIT=0

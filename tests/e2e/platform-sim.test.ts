@@ -230,7 +230,7 @@ describe("平台级确定性 E2E：官方隐私事件驱动的状态迁移", () 
     pass("AC5-04", "暂不同意 resolve=disagree 原生执行=0 原调用=fail 弹窗关闭");
   });
 
-  it("AC5 官方事件只挂起不自动结算，页面卸载时以 disagree/page-unload 结算一次", async () => {
+  it("AC5 官方事件只挂起不自动结算，页面卸载放弃挂起且不伪造用户选择", async () => {
     const page = newPage(publishConfig);
     page.onLoad();
     const pending = page.onTrigger();
@@ -243,14 +243,21 @@ describe("平台级确定性 E2E：官方隐私事件驱动的状态迁移", () 
     expect(platform.natives).toEqual([]);
     pass("AC5-05", "事件到达后推进 10s 不自动结算 resolve=0 弹窗仍在");
 
+    let settled = false;
+    void pending.then(
+      () => { settled = true; },
+      () => { settled = true; }
+    );
     page.onUnload();
-    await pending;
     await flush();
-    expect(platform.resolutions).toEqual([{ event: "disagree", buttonId: "page-unload" }]);
+    // 卸载只解除引用：不 resolve(disagree)、不 resolve(agree)，原调用保持未结算。
+    expect(settled).toBe(false);
+    expect(platform.resolutions).toEqual([]);
     expect(platform.natives).toEqual([]);
     expect(harness.bus.getState().visible).toBe(false);
-    expect(page.data.nativeResult).toBe("fail");
-    pass("AC5-06", "页面卸载 dispose resolve=disagree/page-unload 恰一次 原生执行=0");
+    expect(harness.guard.hasPendingNativeResolve()).toBe(false);
+    expect(page.data.nativeResult).toBe("");
+    pass("AC5-06", "页面卸载放弃挂起 resolve=0 不伪造选择 原生执行=0");
   });
 
   it("AC5 同一接口重复触发：只弹一次窗，同意后全部放行一次", async () => {

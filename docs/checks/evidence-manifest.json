@@ -3,18 +3,18 @@
   "checks": [
     {
       "path": "docs/checks/ac-states.log",
-      "bytes": 7122,
-      "lines": 45
+      "bytes": 7421,
+      "lines": 46
     },
     {
       "path": "docs/checks/ac-states.raw.log",
-      "bytes": 6660,
-      "lines": 41
+      "bytes": 6959,
+      "lines": 42
     },
     {
       "path": "docs/checks/build.log",
-      "bytes": 108,
-      "lines": 3
+      "bytes": 109,
+      "lines": 4
     },
     {
       "path": "docs/checks/e2e-determinism.log",
@@ -23,13 +23,13 @@
     },
     {
       "path": "docs/checks/e2e-transcript.log",
-      "bytes": 1386,
+      "bytes": 1377,
       "lines": 19
     },
     {
       "path": "docs/checks/e2e.log",
       "bytes": 344,
-      "lines": 15
+      "lines": 16
     },
     {
       "path": "docs/checks/evidence-run.log",
@@ -48,13 +48,13 @@
     },
     {
       "path": "docs/checks/typecheck.log",
-      "bytes": 42,
-      "lines": 2
+      "bytes": 43,
+      "lines": 3
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 1100,
-      "lines": 27
+      "bytes": 1155,
+      "lines": 29
     }
   ],
   "screenshots": [

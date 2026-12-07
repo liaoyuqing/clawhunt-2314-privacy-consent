@@ -72,10 +72,13 @@ describe("反向对照：检查确实能变红（守卫缺失/未同意时必须
     expect(json).not.toContain("floating");
   });
 
-  it("反向对照：授权页模板确实包含同意按钮的 agreePrivacyAuthorization 回调绑定", () => {
+  it("反向对照：授权页模板的 open-type 由数据驱动，并保留原生回调绑定", () => {
     const wxml = readFileSync(join(repoRoot, "pages/privacy/consent/index.wxml"), "utf8");
-    expect(wxml).toContain("open-type=\"agreePrivacyAuthorization\"");
+    // 不能写死：只有探测到 needAuthorization=true 时才绑定，否则原生回调永远不来。
+    expect(wxml).toContain('open-type="{{openType}}"');
+    expect(wxml).not.toContain('open-type="agreePrivacyAuthorization"');
     expect(wxml).toContain("bindagreeprivacyauthorization");
+    expect(wxml).toContain("bindtap=\"onAgreeTap\"");
   });
 
   it("反向对照：受限模式路由表里报名入口不可浏览，而活动列表与 FAQ 可浏览", () => {
