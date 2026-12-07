@@ -57,6 +57,10 @@ export interface WxMock {
   privacyApiCalls: string[];
   /** 守卫改写后被调用的受控接口（无论是否放行到原生实现） */
   guardedApiAttempts: string[];
+  /** wx.navigateTo 的目标（按调用顺序），用于断言"没跳转" */
+  navigations: string[];
+  /** wx.reLaunch 的目标（按调用顺序） */
+  relaunches: string[];
   /** 原生能力探测结果：true 表示支持 button.open-type.agreePrivacyAuthorization */
   nativeAgreeSupported: boolean;
   setPrivacySetting(setting: Partial<PrivacySetting>): void;
@@ -95,6 +99,8 @@ export function installWxMock(options?: {
     nativeResolutions: [] as Array<{ event: string; buttonId: string }>,
     privacyApiCalls: [] as string[],
     guardedApiAttempts: [] as string[],
+    navigations: [] as string[],
+    relaunches: [] as string[],
     nativeAgreeSupported: options ? !!options.nativeAgreeSupported : false,
   };
 
@@ -151,8 +157,12 @@ export function installWxMock(options?: {
     getStorageSync: () => "",
     setStorageSync: () => undefined,
     removeStorageSync: () => undefined,
-    reLaunch: () => undefined,
-    navigateTo: () => undefined,
+    reLaunch(opts: { url: string }) {
+      state.relaunches.push(opts.url);
+    },
+    navigateTo(opts: { url: string }) {
+      state.navigations.push(opts.url);
+    },
   };
 
   g.wx = surface;
@@ -181,6 +191,12 @@ export function installWxMock(options?: {
     get guardedApiAttempts() {
       return state.guardedApiAttempts;
     },
+    get navigations() {
+      return state.navigations;
+    },
+    get relaunches() {
+      return state.relaunches;
+    },
     get nativeAgreeSupported() {
       return state.nativeAgreeSupported;
     },
@@ -208,6 +224,8 @@ export function installWxMock(options?: {
       state.openPrivacyContractCalls = 0;
       state.privacyApiCalls.length = 0;
       state.guardedApiAttempts.length = 0;
+      state.navigations.length = 0;
+      state.relaunches.length = 0;
     },
   };
   return mock;

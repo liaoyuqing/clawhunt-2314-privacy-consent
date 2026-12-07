@@ -1,23 +1,24 @@
-命令: npx vitest run
+$ npx vitest run
 
- RUN  v5.1.2 <repo-root>
+ RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
 
- ✓ tests/consent-store.test.ts (3 tests) 8ms
+ ✓ tests/consent-store.test.ts (3 tests) 5ms
  ✓ tests/ac3-consent-report.test.ts (3 tests) 11ms
- ✓ tests/safety-hardening.test.ts (6 tests) 17ms
- ✓ tests/ac4-version-update.test.ts (3 tests) 15ms
- ✓ tests/ac1-startup-guard.test.ts (4 tests) 15ms
- ✓ tests/ac5-privacy-guard.test.ts (6 tests) 19ms
- ✓ tests/ac2-restricted-mode.test.ts (4 tests) 16ms
- ✓ tests/global-hook.test.ts (6 tests) 19ms
- ✓ tests/reverse-control.test.ts (7 tests) 20ms
- ✓ tests/offline-consent-path.test.ts (5 tests) 22ms
- ✓ tests/startup-and-mock.test.ts (8 tests) 11ms
+ ✓ tests/ac4-version-update.test.ts (3 tests) 13ms
+ ✓ tests/global-hook.test.ts (6 tests) 16ms
+ ✓ tests/ac1-startup-guard.test.ts (4 tests) 14ms
+ ✓ tests/reverse-control.test.ts (7 tests) 15ms
+ ✓ tests/ac2-restricted-mode.test.ts (4 tests) 14ms
+ ✓ tests/offline-consent-path.test.ts (5 tests) 16ms
+ ✓ tests/safety-hardening.test.ts (6 tests) 16ms
+ ✓ tests/ac5-privacy-guard.test.ts (6 tests) 18ms
+ ✓ tests/restricted-entry.test.ts (6 tests) 48ms
+ ✓ tests/startup-and-mock.test.ts (8 tests) 12ms
 
- Test Files  11 passed (11)
-      Tests  55 passed (55)
-   Start at  16:55:59
-   Duration  1.92s (transform 54%, import 30%, tests 9%, worker 7%)
+ Test Files  12 passed (12)
+      Tests  61 passed (61)
+   Start at  18:21:57
+   Duration  3.27s (import 42%, transform 36%, tests 12%, worker 10%)
 
 
-TEST_EXIT=0
+[exit code: 0]

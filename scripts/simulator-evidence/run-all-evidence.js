@@ -123,6 +123,83 @@ async function resetStorage(mp, scenario) {
     (hasAgree ? '同意并继续' : '缺少同意') + ' ; ' + (hasCancel ? '暂不同意' : '缺少暂不同意') + ' ; ' + dialogApi + ' ; ' + dialogVersion,
     hasAgree && hasCancel && dialogApi.indexOf('activity_signup:A1') >= 0 && dialogVersion.indexOf('2026.12.01') >= 0,
     'docs/screenshots/ac2-03-reconsent-dialog-on-signup.png');
+  // ---- AC2 补：受限模式下首页四个需授权入口必须先弹窗、不跳转（K1 修复点） ----
+  await mp.disconnect();
+  mp = await connect();
+  // granted 场景：启动决策为 home（不会强制跳授权页），但本地没有任何同意记录 → 受限首页。
+  await mp.callWxMethod('setStorageSync', 'clawhunt_privacy_scenario', 'granted');
+  await mp.callWxMethod('removeStorageSync', 'clawhunt_privacy_consent_v1');
+  await mp.disconnect();
+  await refresh();
+  mp = await connect();
+  await sleep(2500);
+  await mp.callWxMethod('reLaunch', { url: '/pages/index/index' });
+  await sleep(3200);
+  const homeStack = await stack(mp);
+  const homeData = await (await mp.currentPage()).data();
+  await shot(mp, 'ac2-04-restricted-home-entries.png');
+  row('AC2', '受限模式下首页需授权入口', 'pages/index/index 且 mode=restricted',
+    'stack=' + homeStack.join(',') + ' ; mode=' + homeData.mode + ' ; privacyStatus=' + homeData.privacyStatus,
+    homeStack[homeStack.length - 1] === 'pages/index/index' && homeData.mode === 'restricted',
+    'docs/screenshots/ac2-04-restricted-home-entries.png');
+
+  async function currentPageSafe() {
+    for (let i = 0; i < 6; i++) {
+      const page = await mp.currentPage();
+      if (page) return page;
+      await sleep(500);
+    }
+    return null;
+  }
+  async function tapInDialog(cls) {
+    const page = await currentPageSafe();
+    if (!page) return false;
+    const all = await page.$$('*');
+    const comp = all[all.length - 1];
+    const inner = await comp.$$('*');
+    const el = await findByClass(inner, cls);
+    if (!el) return false;
+    await el.tap();
+    return true;
+  }
+  async function readDialog() {
+    const page = await currentPageSafe();
+    if (!page) return { shown: false, api: 'no-page' };
+    const all = await page.$$('*');
+    const comp = all[all.length - 1];
+    const inner = await comp.$$('*');
+    let api = '';
+    let agree = false;
+    let cancel = false;
+    for (const el of inner) {
+      const c = (await el.attribute('class')) || '';
+      const txt = (await el.text && (await el.text())) || '';
+      if (c.split(/\s+/).indexOf('dialog-agree') >= 0) agree = true;
+      if (c.split(/\s+/).indexOf('dialog-cancel') >= 0) cancel = true;
+      if (c.split(/\s+/).indexOf('dialog-api') >= 0) api = txt;
+    }
+    return { shown: agree && cancel, api: api };
+  }
+
+  const entryCases = [
+    ['link-signup', '活动报名'],
+    ['link-publish', '发布动态'],
+    ['link-scan', '扫码签到'],
+    ['link-profile', '我的'],
+  ];
+  for (const item of entryCases) {
+    await tapByClass(mp, item[0]);
+    await sleep(1800);
+    const st = await stack(mp);
+    const dlg = await readDialog();
+    await shot(mp, 'ac2-05-entry-' + item[0] + '.png');
+    row('AC2', '入口拦截：' + item[1], '弹出授权弹窗且停留在 pages/index/index',
+      'stack=' + st.join(',') + ' ; dialog=' + (dlg.shown ? 'shown' : 'missing') + ' ; ' + dlg.api,
+      st[st.length - 1] === 'pages/index/index' && dlg.shown,
+      'docs/screenshots/ac2-05-entry-' + item[0] + '.png');
+    await tapInDialog('dialog-cancel');
+    await sleep(1200);
+  }
   await mp.disconnect();
 
   // ============ AC3 ============

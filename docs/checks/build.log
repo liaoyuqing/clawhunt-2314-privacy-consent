@@ -1,4 +1,4 @@
-命令: node scripts/copy-tdesign.mjs
+$ node scripts/copy-tdesign.mjs
 tdesign components copied: 106 -> miniprogram_npm/tdesign-miniprogram
 
-BUILD_EXIT=0
+[exit code: 0]

@@ -21,10 +21,10 @@
     </view>
     <view class="card">
       <view class="card-title">需授权的入口</view>
-      <view class="link" bindtap="goSignup">活动报名（需授权）</view>
-      <view class="link" bindtap="goPublish">发布动态（需授权）</view>
-      <view class="link" bindtap="goScan">扫码签到（需授权）</view>
-      <view class="link" bindtap="goProfile">我的（需授权）</view>
+      <view class="link link-signup" bindtap="goSignup">活动报名（需授权）</view>
+      <view class="link link-publish" bindtap="goPublish">发布动态（需授权）</view>
+      <view class="link link-scan" bindtap="goScan">扫码签到（需授权）</view>
+      <view class="link link-profile" bindtap="goProfile">我的（需授权）</view>
     </view>
   </block>
   <privacy-dialog scene="on_demand" bind:agree="onDialogAgree" bind:reject="onDialogReject" />

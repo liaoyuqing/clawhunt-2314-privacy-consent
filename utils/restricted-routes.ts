@@ -119,3 +119,24 @@ export function restrictedAllowedPaths(): string[] {
 export function reconsentPaths(): string[] {
   return RESTRICTED_ROUTE_TABLE.filter((r) => r.reconsentOnEntry).map((r) => r.path);
 }
+/**
+ * 需授权入口的触发接口名：授权弹窗用它告诉用户「是哪个功能在要授权」。
+ * 与守卫的 API_LABELS 对照，未登记页面回退到页面路径本身。
+ */
+const ENTRY_API_NAMES: Record<string, string> = {
+  'pages/activity/signup/index': 'activity_signup',
+  'pages/activity/publish/index': 'activity_publish',
+  'pages/scan/index': 'scan_checkin',
+  'pages/profile/index': 'profile_center',
+};
+
+export function entryApiName(path: string): string {
+  if (ENTRY_API_NAMES[path]) return ENTRY_API_NAMES[path];
+  const rule = findRoute(path);
+  return rule ? rule.path : path;
+}
+
+/** 受限模式下必须先弹授权才能进入的页面（首页四个入口据此逐个拦截）。 */
+export function requiresConsentPaths(): string[] {
+  return RESTRICTED_ROUTE_TABLE.filter((r) => !r.allowedInRestricted && r.requiresConsent).map((r) => r.path);
+}

@@ -3,13 +3,13 @@
   "checks": [
     {
       "path": "docs/checks/ac-states.log",
-      "bytes": 6088,
-      "lines": 40
+      "bytes": 6594,
+      "lines": 43
     },
     {
       "path": "docs/checks/ac-states.raw.log",
-      "bytes": 5072,
-      "lines": 34
+      "bytes": 6151,
+      "lines": 39
     },
     {
       "path": "docs/checks/build.log",
@@ -28,8 +28,8 @@
     },
     {
       "path": "docs/checks/screenshots.log",
-      "bytes": 2408,
-      "lines": 25
+      "bytes": 3263,
+      "lines": 30
     },
     {
       "path": "docs/checks/typecheck.log",
@@ -72,6 +72,31 @@
       "path": "docs/screenshots/ac2-03-reconsent-dialog-on-signup.png",
       "bytes": 91131,
       "lines": 304
+    },
+    {
+      "path": "docs/screenshots/ac2-04-restricted-home-entries.png",
+      "bytes": 44595,
+      "lines": 139
+    },
+    {
+      "path": "docs/screenshots/ac2-05-entry-link-profile.png",
+      "bytes": 47623,
+      "lines": 137
+    },
+    {
+      "path": "docs/screenshots/ac2-05-entry-link-publish.png",
+      "bytes": 48093,
+      "lines": 129
+    },
+    {
+      "path": "docs/screenshots/ac2-05-entry-link-scan.png",
+      "bytes": 47368,
+      "lines": 139
+    },
+    {
+      "path": "docs/screenshots/ac2-05-entry-link-signup.png",
+      "bytes": 48179,
+      "lines": 125
     },
     {
       "path": "docs/screenshots/ac2-restricted-mode-reconsent.mp4",

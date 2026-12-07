@@ -5,6 +5,7 @@ import { privacyDialogBus } from "../utils/privacy-dialog-bus";
 import { PrivacyGuard, type GuardLogger } from "../utils/privacy-guard";
 import { wxHookHost, wxSurface } from "../utils/wx-surface";
 import type { StartupDecision } from "../utils/privacy-types";
+import { resolveAccess, type AccessDecision, type AccessMode } from "../utils/restricted-routes";
 
 export interface PrivacyService {
   guard: PrivacyGuard;
@@ -70,6 +71,26 @@ export function bootPrivacyService(service: PrivacyService): Promise<StartupDeci
       return null;
     });
   return service.bootPromise;
+}
+
+/**
+ * 当前访问模式：已同意 = normal，未同意 = restricted。
+ * 这里必须现读守卫状态，不能依赖页面 data 里的缓存值——页面 data 只在 setData 时更新，
+ * 拿它做判断会让受限模式恒等于 normal（真机上表现为入口直接放行）。
+ * 读取异常一律按受限处理（fail-closed）。
+ */
+export function currentAccessMode(service: PrivacyService): AccessMode {
+  try {
+    return service.guard.hasValidConsent() ? "normal" : "restricted";
+  } catch (e) {
+    service.logger.warn("读取同意状态异常，按受限模式处理：" + String(e));
+    return "restricted";
+  }
+}
+
+/** 入口访问判定：受限模式下需授权入口返回 allowed=false / needConsent=true。 */
+export function resolveEntryAccess(service: PrivacyService, path: string): AccessDecision {
+  return resolveAccess(path, currentAccessMode(service));
 }
 
 /** 等待启动拦截结论（首页渲染前调用）。 */

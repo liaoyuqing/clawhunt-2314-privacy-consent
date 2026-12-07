@@ -1,7 +1,7 @@
 # 订单 2314 验收状态项（模拟器实跑，字段：AC | 状态项 | 期望值 | 实测值 | 判定 | 证据文件）
 # 采集方式: node scripts/simulator-evidence/run-all-evidence.js（微信开发者工具模拟器 + miniprogram-automator）
-# 判定取值: PASS=实测与期望一致；COVERED=该项按需求原文由单元测试覆盖；待补=需要真机补录（见第十三行）
-# 采集时间: 2026-12-07T08:55:33.050Z
+# 判定取值: PASS=实测与期望一致；COVERED=该项按需求原文由单元测试覆盖；待补=需要真机补录（见 real-device 行）
+# 采集时间: 2026-12-07T10:06:40.860Z
 AC1 | 首次启动落地页 | pages/privacy/consent/index | pages/privacy/consent/index | PASS | docs/screenshots/ac1-01-first-launch-consent-page.png
 AC1 | 启动决策 | action=consent-page, scene=first_launch | action=consent-page, scene=first_launch | PASS | docs/screenshots/ac1-01-first-launch-consent-page.png
 AC1 | 同意前受控隐私接口调用次数 | 0 | 0 | PASS | docs/checks/ac-states.log
@@ -10,16 +10,19 @@ AC1 | 同意前已调用的隐私元数据接口 | 仅 GET consents/status 与 G
 AC1 | 隐私守卫工作模式 | official（有官方 onNeedPrivacyAuthorization 时不改写 wx）或 fallback（无官方能力时兜底改写） | official | PASS | docs/checks/ac-states.log
 AC1 | official 模式下是否改写 wx | official：hooked=[] 且 total=0（不改写任何 wx 方法） | hooked=[] , total=0 | PASS | docs/checks/ac-states.log
 AC1 | fallback 模式下被改写的受控接口 | fallback：chooseMedia,getLocation,scanCode | mode 非 fallback，跳过本项判定 | PASS | docs/checks/ac-states.log
-AC1 | 基础库是否提供官方隐私事件 | 提供（typeof wx.onNeedPrivacyAuthorization === function） | typeof wx.onNeedPrivacyAuthorization=function, hooked.total=0 | PASS | docs/checks/ac-states.log
-AC1 | 模拟器录屏（本机可跑的证据） | 20.0 秒，画面含授权页与三个入口，全程未同意 | docs/screenshots/ac1-first-launch-consent-page.mp4（20.0 秒，344x899，gdigrab 25fps） | PASS | docs/screenshots/ac1-first-launch-consent-page.mp4
+AC1 | 基础库是否提供官方隐私事件 | 提供（typeof wx.onNeedPrivacyAuthorization === function） | typeof=official / total=0 | PASS | docs/checks/ac-states.log
 AC1 | 真机录屏（交付形式） | 由设备侧录制后补入；前置条件自检见 docs/checks/real-device-prereq.log | 待补：本机无安卓调试通道（adb/scrcpy 均不可用、已连接安卓设备数 0） | 待补 | docs/real-device-recording-guide.md
 AC2 | 暂不同意后落地页 | pages/activity/list/index | pages/activity/list/index | PASS | docs/screenshots/ac2-01-restricted-activity-list.png
 AC2 | 受限模式标识 | restricted=true | restricted=true | PASS | docs/screenshots/ac2-01-restricted-activity-list.png
 AC2 | 受限模式可浏览的活动条数 | 3 | 3 | PASS | docs/screenshots/ac2-01-restricted-activity-list.png
 AC2 | 受限模式可浏览常见问题 | pages/faq/index 在页面栈中 | pages/activity/list/index,pages/faq/index | PASS | docs/screenshots/ac2-02-restricted-faq.png
 AC2 | 报名时再次弹出授权弹窗 | 停留在受限列表且弹出授权弹窗（同意/暂不同意/触发接口均存在） | stack=pages/activity/list/index ; onList=true ; dialogShown=true | PASS | docs/screenshots/ac2-03-reconsent-dialog-on-signup.png
-AC2 | 模拟器录屏（本机可跑的证据） | 30.0 秒，覆盖受限列表 → 常见问题 → 报名再弹授权 | docs/screenshots/ac2-restricted-mode-reconsent.mp4（30.0 秒，424x978，gdigrab 25fps） | PASS | docs/screenshots/ac2-restricted-mode-reconsent.mp4
 AC2 | 授权弹窗按钮与触发接口 | 同意并继续 / 暂不同意 / 触发接口 activity_signup:A1 / 指引版本 2026.12.01 | 同意并继续 ; 暂不同意 ; 触发接口：activity_signup:A1 ; 指引版本：2026.12.01 | PASS | docs/screenshots/ac2-03-reconsent-dialog-on-signup.png
+AC2 | 受限模式下首页需授权入口 | pages/index/index 且 mode=restricted | stack=pages/index/index ; mode=restricted ; privacyStatus=未授权（受限模式） | PASS | docs/screenshots/ac2-04-restricted-home-entries.png
+AC2 | 入口拦截：活动报名 | 弹出授权弹窗且停留在 pages/index/index | stack=pages/index/index ; dialog=shown ; 触发接口：activity_signup | PASS | docs/screenshots/ac2-05-entry-link-signup.png
+AC2 | 入口拦截：发布动态 | 弹出授权弹窗且停留在 pages/index/index | stack=pages/index/index ; dialog=shown ; 触发接口：activity_publish | PASS | docs/screenshots/ac2-05-entry-link-publish.png
+AC2 | 入口拦截：扫码签到 | 弹出授权弹窗且停留在 pages/index/index | stack=pages/index/index ; dialog=shown ; 触发接口：scan_checkin | PASS | docs/screenshots/ac2-05-entry-link-scan.png
+AC2 | 入口拦截：我的 | 弹出授权弹窗且停留在 pages/index/index | stack=pages/index/index ; dialog=shown ; 触发接口：profile_center | PASS | docs/screenshots/ac2-05-entry-link-profile.png
 AC3 | 同意后落地页 | pages/index/index | pages/index/index | PASS | docs/screenshots/ac3-02-after-agree-home.png
 AC3 | 同意上报次数 | 1 | 1 | PASS | docs/checks/ac-states.log
 AC3 | 同意上报接口 | POST /api/mini/privacy/consents | POST /api/mini/privacy/consents | PASS | docs/checks/ac-states.log

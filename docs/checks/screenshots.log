@@ -22,3 +22,8 @@
 | docs/screenshots/ac3-02-after-agree-home.png | AC3 同意后回到首页，首页显示已同意与同意上报次数 1 |
 | docs/screenshots/ac4-01-version-update-consent-page.png | AC4 隐私指引已更新弹窗（变更摘要 3 条 + 当前指引版本 2026.12.01） |
 | docs/screenshots/ac5-01-guard-blocks-chooseMedia.png | AC5 未同意时进入需授权页面即弹出授权弹窗，受控接口调用次数仍为 0 |
+| docs/screenshots/ac2-04-restricted-home-entries.png | AC2 受限模式首页：隐私状态「未授权（受限模式）」+ 四个需授权入口 |
+| docs/screenshots/ac2-05-entry-link-signup.png | AC2 受限模式点「活动报名」弹出自定义授权弹窗，页面仍停留在首页（触发接口 activity_signup） |
+| docs/screenshots/ac2-05-entry-link-publish.png | AC2 受限模式点「发布动态」弹出自定义授权弹窗，页面仍停留在首页（触发接口 activity_publish） |
+| docs/screenshots/ac2-05-entry-link-scan.png | AC2 受限模式点「扫码签到」弹出自定义授权弹窗，页面仍停留在首页（触发接口 scan_checkin） |
+| docs/screenshots/ac2-05-entry-link-profile.png | AC2 受限模式点「我的」弹出自定义授权弹窗，页面仍停留在首页（触发接口 profile_center） |

@@ -7,9 +7,13 @@
     <button
       class="btn-primary"
       open-type="getPhoneNumber"
+      bindtap="onPhoneButtonTap"
       bindgetphonenumber="onGetPhoneNumber"
     >获取手机号并报名</button>
-    <view class="status">最近一次结果：{{result}}</view>
+    <view wx:if="{{!openTypeSupported}}" class="status status-warn">
+      当前基础库未提供 button open-type=getPhoneNumber 能力，点击后若无法获取手机号会直接提示失败。
+    </view>
+    <view class="status {{failed ? 'status-error' : ''}}">最近一次结果：{{result}}</view>
   </view>
   <privacy-dialog scene="on_demand" bind:agree="onDialogAgree" bind:reject="onDialogReject" />
 </view>

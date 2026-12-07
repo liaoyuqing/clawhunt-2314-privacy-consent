@@ -1,7 +1,7 @@
-import { getPrivacyService, whenBooted } from "../../services/privacy-service";
+import { currentAccessMode, getPrivacyService, resolveEntryAccess, whenBooted } from "../../services/privacy-service";
 import { countApiCalls, PRIVACY_API } from "../../api/privacy-transport";
 import { getPrivacyUsage } from "../../utils/privacy-usage";
-import { resolveAccess } from "../../utils/restricted-routes";
+import { entryApiName } from "../../utils/restricted-routes";
 import type { StartupDecision } from "../../utils/privacy-types";
 
 
@@ -45,6 +45,8 @@ Page({
         countApiCalls(PRIVACY_API.consents),
       guardedCalls: usage.guardedCalls,
       consentPosts: usage.consentPosts,
+      // 模式现读守卫状态：data.mode 只是展示用，判定绝不依赖它。
+      mode: currentAccessMode(service),
     });
   },
   goActivityList() {
@@ -68,13 +70,16 @@ Page({
   },
   async enterWithConsent(path: string) {
     const service = getPrivacyService();
-    const decision = resolveAccess(path, this.data.mode);
-    if (decision.allowed) {
+    // 判定走服务层现读的同意状态（restricted/normal），不再用 this.data.mode。
+    const decision = resolveEntryAccess(service, path);
+    if (!decision.needConsent) {
       wx.navigateTo({ url: "/" + path });
       return;
     }
-    const agreed = await service.guard.ensureConsent(path, "on_demand");
+    const apiName = entryApiName(path);
+    const agreed = await service.guard.ensureConsent(apiName, "on_demand");
     if (agreed) {
+      this.setData({ mode: currentAccessMode(service) });
       wx.navigateTo({ url: "/" + path });
       return;
     }

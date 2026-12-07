@@ -14,6 +14,11 @@ AC2 | 受限模式可浏览的活动条数 | 3 | 3 | PASS | docs/screenshots/ac2
 AC2 | 受限模式可浏览常见问题 | pages/faq/index 在页面栈中 | pages/activity/list/index,pages/faq/index | PASS | docs/screenshots/ac2-02-restricted-faq.png
 AC2 | 报名时再次弹出授权弹窗 | 停留在受限列表且弹出授权弹窗（同意/暂不同意/触发接口均存在） | stack=pages/activity/list/index ; onList=true ; dialogShown=true | PASS | docs/screenshots/ac2-03-reconsent-dialog-on-signup.png
 AC2 | 授权弹窗按钮与触发接口 | 同意并继续 / 暂不同意 / 触发接口 activity_signup:A1 / 指引版本 2026.12.01 | 同意并继续 ; 暂不同意 ; 触发接口：activity_signup:A1 ; 指引版本：2026.12.01 | PASS | docs/screenshots/ac2-03-reconsent-dialog-on-signup.png
+AC2 | 受限模式下首页需授权入口 | pages/index/index 且 mode=restricted | stack=pages/index/index ; mode=restricted ; privacyStatus=未授权（受限模式） | PASS | docs/screenshots/ac2-04-restricted-home-entries.png
+AC2 | 入口拦截：活动报名 | 弹出授权弹窗且停留在 pages/index/index | stack=pages/index/index ; dialog=shown ; 触发接口：activity_signup | PASS | docs/screenshots/ac2-05-entry-link-signup.png
+AC2 | 入口拦截：发布动态 | 弹出授权弹窗且停留在 pages/index/index | stack=pages/index/index ; dialog=shown ; 触发接口：activity_publish | PASS | docs/screenshots/ac2-05-entry-link-publish.png
+AC2 | 入口拦截：扫码签到 | 弹出授权弹窗且停留在 pages/index/index | stack=pages/index/index ; dialog=shown ; 触发接口：scan_checkin | PASS | docs/screenshots/ac2-05-entry-link-scan.png
+AC2 | 入口拦截：我的 | 弹出授权弹窗且停留在 pages/index/index | stack=pages/index/index ; dialog=shown ; 触发接口：profile_center | PASS | docs/screenshots/ac2-05-entry-link-profile.png
 AC3 | 同意后落地页 | pages/index/index | pages/index/index | PASS | docs/screenshots/ac3-02-after-agree-home.png
 AC3 | 同意上报次数 | 1 | 1 | PASS | docs/checks/ac-states.log
 AC3 | 同意上报接口 | POST /api/mini/privacy/consents | POST /api/mini/privacy/consents | PASS | docs/checks/ac-states.log

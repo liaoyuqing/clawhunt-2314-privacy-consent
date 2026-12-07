@@ -42,7 +42,7 @@ pages/
   faq/                     常见问题（受限模式可浏览）
   profile/                 我的（需授权，可撤回授权）
 services/privacy-service.ts 单例装配（mock / 真实传输层切换点）
-tests/                     vitest 单元测试（含故意易感的反向对照与 safety 加固用例）
+tests/                     vitest 单元测试（含反向对照、safety 加固与受限入口拦截用例）
 docs/checks/               实跑命令的真实输出日志
 docs/screenshots/          微信开发者工具模拟器截图与录屏
 scripts/
@@ -148,12 +148,14 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（11 个测试文件 / 55 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（12 个测试文件 / 61 个用例全绿，退出码 0）；
+- `tests/restricted-entry.test.ts`：受限模式下首页四个需授权入口先弹窗不跳转、报名页取手机号失败有可见提示的用例；
 - `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
 - `docs/checks/build.log`：TDesign 组件构建实跑输出（`node scripts/copy-tdesign.mjs`，退出码 0）；
 - `docs/checks/ac-states.log`：每条 AC 的状态项、期望值、实测值与判定（纯文本，可直接核对，字段：AC / 状态项 / 期望值 / 实测值 / 判定 / 证据文件）；
 - `docs/checks/real-device-prereq.log`：真机录屏前置条件自检的原始输出（adb / scrcpy / SDK 路径与已连接设备数）；
-- `docs/checks/screenshots.log`：模拟器截图与录屏清单（含文件名与时长）；
+- `docs/checks/screenshots.log`：模拟器截图与录屏清单（含文件名、时长与入口拦截截图）；
+- `docs/screenshots/ac2-04-*.png`、`docs/screenshots/ac2-05-entry-*.png`：受限模式首页与四个入口逐个拦截的实测截图；
 - `docs/checks/evidence-manifest.json`：证据清单（脚本生成）；
 - `docs/screenshots/`：模拟器截图与录屏文件；
 - `scripts/simulator-evidence/`：生成上述模拟器证据的脚本（见该目录 README）。
