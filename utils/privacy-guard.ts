@@ -7,6 +7,12 @@ import {
   type KeyValueStore,
 } from './consent-store';
 import { PrivacyDialogBus, privacyDialogBus } from './privacy-dialog-bus';
+import {
+  installPrivacyHooks,
+  restorePrivacyHooks,
+  type ControlledApiHost,
+  type HookedApiSnapshot,
+} from './privacy-hook';
 import { recordConsentPost, recordGuardedCall, recordMetadataRead } from './privacy-usage';
 import { decideStartup } from './privacy-startup';
 import type {
@@ -36,6 +42,8 @@ export interface WxPrivacySurface {
   offNeedPrivacyAuthorization?(cb: unknown): void;
   showToast(opts: { title: string; icon?: string; duration?: number }): void;
   openPrivacyContract(opts?: { success?: (res: unknown) => void; fail?: (err: unknown) => void }): void;
+  /** 该运行环境是否支持原生 agreePrivacyAuthorization 按钮能力 */
+  canIUse?(schema: string): boolean;
 }
 
 export class PrivacyConsentRejectedError extends Error {
@@ -52,6 +60,11 @@ export interface PrivacyGuardOptions {
   store: KeyValueStore;
   logger?: GuardLogger;
   dialogBus?: PrivacyDialogBus;
+  /**
+   * 真机上 JS 点击后等待原生 agreePrivacyAuthorization 事件的时长（毫秒）。
+   * 超时后用 wx.getPrivacySetting 复核：原生同意后 needAuthorization 变为 false。
+   */
+  nativeConfirmDelayMs?: number;
 }
 
 const API_LABELS: Record<GuardedApiName, string> = {
@@ -61,11 +74,24 @@ const API_LABELS: Record<GuardedApiName, string> = {
   getLocation: '获取位置信息',
 };
 
+/** 受控接口 hook 状态：记录哪些接口已被全局改写。 */
+export interface HookStatus {
+  /** 已改写并生效的受控接口 */
+  hooked: GuardedApiName[];
+  /** 当前运行环境没有该 wx 方法（无需改写） */
+  absent: GuardedApiName[];
+  /** 存在但该运行环境不允许改写的接口 */
+  failed: GuardedApiName[];
+  /** 受控接口总数 */
+  total: number;
+}
+
 export class PrivacyGuard {
   private readonly api: PrivacyApiClient;
   private readonly store: KeyValueStore;
   private readonly logger: GuardLogger;
   private readonly bus: PrivacyDialogBus;
+  private readonly nativeConfirmDelayMs: number;
   private consentVersion: string | null = null;
   private policyVersion = '';
   private policySummary = '';
@@ -77,37 +103,120 @@ export class PrivacyGuard {
   private dialogResolve: ((decision: DialogDecision) => void) | null = null;
   private nativeHandler: ((resolve: (arg: { event: string; buttonId: string }) => void, event: unknown) => void) | null = null;
   private installed = false;
+  private wxApi: WxPrivacySurface | null = null;
+  private hookHost: ControlledApiHost | null = null;
+  private hookSnapshots: HookedApiSnapshot[] = [];
+  private hookFailures: GuardedApiName[] = [];
+  private hookAbsent: GuardedApiName[] = [];
+  /** 同一轮授权里同意只上报一次：JS 路径与原生事件路径共用这个闸门。 */
+  private agreementReported = false;
+  /** 当前弹窗是否已经结算（同意或拒绝各一次）。 */
+  private dialogSettled = false;
+  /** 原生实现真正被触达时的通知（页面用它显示「原调用已执行」）。 */
+  private passthroughListeners: Array<(apiName: GuardedApiName) => void> = [];
+  /** 该运行环境是否支持原生 agreePrivacyAuthorization 能力 */
+  private nativeAgreeSupported = false;
+  /** 真机上等待原生确认的定时器 */
+  private nativeConfirmTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(options: PrivacyGuardOptions) {
     this.api = options.api;
     this.store = options.store;
     this.logger = options.logger || silentLogger;
     this.bus = options.dialogBus || privacyDialogBus;
+    this.nativeConfirmDelayMs = options.nativeConfirmDelayMs === undefined ? 1200 : options.nativeConfirmDelayMs;
   }
 
-  /** 注册 wx.onNeedPrivacyAuthorization：平台因隐私接口调用触发授权要求时接管。 */
-  install(wxApi: WxPrivacySurface): void {
-    if (this.installed) return;
-    this.installed = true;
-    this.nativeHandler = (resolve, event) => {
-      this.pendingNativeResolve = resolve;
-      this.logger.info('wx.onNeedPrivacyAuthorization 触发：' + JSON.stringify(event));
-      if (this.hasValidConsent()) {
-        this.resolveNativeAuthorization();
-        return;
-      }
-      if (!this.dialogPromise) {
-        void this.presentDialog({
-          apiName: 'onNeedPrivacyAuthorization',
-          scene: 'on_demand',
-          title: '需要隐私授权',
-          summary: this.policySummary || '该功能会使用你的隐私信息，请确认后继续。',
-          changeSummary: this.changeSummary.slice(),
-          policyVersion: this.policyVersion,
-        });
-      }
+  /**
+   * 注册 wx.onNeedPrivacyAuthorization 并全局改写受控隐私接口。
+   * host 传全局 wx 对象时，chooseMedia / getPhoneNumber / scanCode / getLocation
+   * 会被直接改写：未同意就不会触达原生实现。
+   */
+  install(wxApi: WxPrivacySurface, host?: ControlledApiHost): void {
+    this.wxApi = wxApi;
+    this.nativeAgreeSupported = typeof wxApi.canIUse === 'function'
+      ? !!wxApi.canIUse('button.open-type.agreePrivacyAuthorization')
+      : false;
+    if (!this.installed) {
+      this.installed = true;
+      this.nativeHandler = (resolve, event) => {
+        this.pendingNativeResolve = resolve;
+        this.logger.info('wx.onNeedPrivacyAuthorization 触发：' + JSON.stringify(event));
+        if (this.hasValidConsent()) {
+          this.resolveNativeAuthorization();
+          return;
+        }
+        if (!this.dialogPromise) {
+          void this.presentDialog({
+            apiName: 'onNeedPrivacyAuthorization',
+            scene: 'on_demand',
+            title: '需要隐私授权',
+            summary: this.policySummary || '该功能会使用你的隐私信息，请确认后继续。',
+            changeSummary: this.changeSummary.slice(),
+            policyVersion: this.policyVersion,
+          });
+        }
+      };
+      wxApi.onNeedPrivacyAuthorization(this.nativeHandler);
+    }
+    if (host) {
+      this.installHooks(host);
+    }
+  }
+
+  /**
+   * 全局改写受控隐私接口：保存原生实现并换上守卫实现。
+   * 返回被成功改写的接口清单；uninstallHooks 会把原实现原样还原。
+   */
+  installHooks(host: ControlledApiHost): HookedApiSnapshot[] {
+    if (this.hookHost === host) return this.hookSnapshots;
+    this.uninstallHooks();
+    this.hookHost = host;
+    const result = installPrivacyHooks(host, {
+      hasValidConsent: () => this.hasValidConsent(),
+      requestConsent: (apiName) => this.ensureConsent(apiName, 'on_demand'),
+      onAllowed: (apiName) => {
+        recordGuardedCall(apiName);
+        this.notifyPassthrough(apiName);
+      },
+      onRejected: (apiName) => {
+        this.logger.warn('受控接口未获授权已取消：' + apiName);
+        this.toast('未同意隐私授权，已取消');
+      },
+    });
+    this.hookSnapshots = result.snapshots;
+    this.hookFailures = result.failed;
+    this.hookAbsent = result.absent;
+    this.logger.info(
+      '受控接口全局改写：已改写 ' +
+        this.hookSnapshots.map((s) => s.name).join(',') +
+        '；运行环境不存在 ' +
+        this.hookAbsent.join(',') +
+        '；改写失败 ' +
+        this.hookFailures.join(',')
+    );
+    return this.hookSnapshots;
+  }
+
+  /** 还原被改写的受控接口：把原生实现写回全局 wx。 */
+  uninstallHooks(): void {
+    if (!this.hookHost) return;
+    restorePrivacyHooks(this.hookHost, this.hookSnapshots);
+    this.logger.info('受控接口已还原为原生实现：' + this.hookSnapshots.map((s) => s.name).join(','));
+    this.hookSnapshots = [];
+    this.hookFailures = [];
+    this.hookAbsent = [];
+    this.hookHost = null;
+  }
+
+  /** hook 状态：哪些受控接口已被全局接管。 */
+  hookStatus(): HookStatus {
+    return {
+      hooked: this.hookSnapshots.map((s) => s.name),
+      absent: this.hookAbsent.slice(),
+      failed: this.hookFailures.slice(),
+      total: this.hookSnapshots.length + this.hookFailures.length + this.hookAbsent.length,
     };
-    wxApi.onNeedPrivacyAuthorization(this.nativeHandler);
   }
 
   uninstall(wxApi: WxPrivacySurface): void {
@@ -116,6 +225,8 @@ export class PrivacyGuard {
     }
     this.nativeHandler = null;
     this.installed = false;
+    this.wxApi = null;
+    this.uninstallHooks();
   }
 
   /** 启动拦截：首页渲染前决定是否先进入授权页。 */
@@ -199,16 +310,45 @@ export class PrivacyGuard {
   }
 
   /**
-   * 受控隐私接口：弹窗同意后才执行原始调用，拒绝则 reject 并 toast。
-   * AC5 依赖此入口。
+   * 兼容入口：仍可显式包裹受控调用。
+   * 全局 hook 才是主防线，这里只作为兜底（例如某运行环境不允许改写 wx）。
    */
   async runGuarded<T>(apiName: GuardedApiName, invoke: () => Promise<T>): Promise<T> {
     const allowed = await this.ensureConsent(apiName, 'on_demand');
     if (!allowed) {
       throw new PrivacyConsentRejectedError(apiName);
     }
-    recordGuardedCall(apiName);
+    // 全局 hook 已接管该接口时，由 hook 统一计数，避免同一次调用被记两次。
+    if (!this.isHooked(apiName)) {
+      recordGuardedCall(apiName);
+    }
     return invoke();
+  }
+
+  /**
+   * 订阅「原生实现被触达」事件：全局 hook 放行到原生实现时回调一次。
+   * 页面用它判断「同意后原调用确实继续执行」。
+   */
+  onNativePassthrough(listener: (apiName: GuardedApiName) => void): () => void {
+    this.passthroughListeners.push(listener);
+    return () => {
+      this.passthroughListeners = this.passthroughListeners.filter((l) => l !== listener);
+    };
+  }
+
+  private notifyPassthrough(apiName: GuardedApiName): void {
+    this.passthroughListeners.slice().forEach((l) => {
+      try {
+        l(apiName);
+      } catch (e) {
+        /* 监听器异常不影响放行 */
+      }
+    });
+  }
+
+  /** 该受控接口是否已被全局 hook 接管。 */
+  isHooked(apiName: GuardedApiName): boolean {
+    return this.hookSnapshots.some((s) => s.name === apiName);
   }
 
   /** 页面进入前判断：受限模式下需要重新授权的入口用它来决定是否弹窗。 */
@@ -232,11 +372,71 @@ export class PrivacyGuard {
     return true;
   }
 
-  /** 弹窗同意回调（由 components/privacy-dialog 的 agreePrivacyAuthorization 按钮触发）。 */
-  async onDialogAgree(scene: ConsentScene, buttonId: string): Promise<void> {
+  /**
+   * 弹窗同意回调：JS 路径（bindtap）与原生事件路径（agreeprivacyauthorization）都走这里。
+   * 同一弹窗内只会上报一次。
+   */
+  async onDialogAgree(
+    scene: ConsentScene,
+    buttonId: string,
+    source: 'js' | 'native' = 'js'
+  ): Promise<{ ok: boolean; consentId: string }> {
+    if (source === 'native') {
+      this.clearNativeConfirmTimer();
+      return this.reportAgreement(scene, buttonId);
+    }
+    if (!this.nativeAgreeSupported) {
+      // 离线 / 单元测试环境没有原生能力：由 JS 路径直接产生同意行为。
+      this.logger.info('JS 同意路径（无原生能力环境）直接上报同意');
+      return this.reportAgreement(scene, buttonId);
+    }
+    // 真机上以原生 agreePrivacyAuthorization 事件为准：
+    // 用户在微信隐私弹窗点「拒绝」时该事件不会到达，JS 路径不得替他同意。
+    this.logger.info('JS 同意路径已登记，等待原生 agreePrivacyAuthorization 事件');
+    this.startNativeConfirmTimer(scene, buttonId);
+    return { ok: false, consentId: 'awaiting-native-event' };
+  }
+
+  /**
+   * 真机兜底：原生事件迟迟没有到达时用 wx.getPrivacySetting 复核。
+   * 原生同意后 needAuthorization 变为 false；仍然为 true 说明用户没有同意。
+   */
+  private startNativeConfirmTimer(scene: ConsentScene, buttonId: string): void {
+    this.clearNativeConfirmTimer();
+    this.nativeConfirmTimer = setTimeout(() => {
+      this.nativeConfirmTimer = null;
+      if (this.agreementReported || this.dialogSettled) return;
+      const wxApi = this.wxApi;
+      if (!wxApi) return;
+      this.readPrivacySetting(wxApi).then((setting) => {
+        if (this.agreementReported || this.dialogSettled) return;
+        if (setting.needAuthorization) {
+          this.logger.info('原生确认超时且仍未同意：按拒绝处理');
+          this.onDialogReject(buttonId);
+          return;
+        }
+        void this.reportAgreement(scene, buttonId);
+      });
+    }, this.nativeConfirmDelayMs);
+  }
+
+  private clearNativeConfirmTimer(): void {
+    if (this.nativeConfirmTimer) {
+      clearTimeout(this.nativeConfirmTimer);
+      this.nativeConfirmTimer = null;
+    }
+  }
+
+  /** 真正上报一次同意（JS 路径与原生事件路径共用，保证只上报一次）。 */
+  private async reportAgreement(scene: ConsentScene, buttonId: string): Promise<{ ok: boolean; consentId: string }> {
+    if (this.agreementReported) {
+      return { ok: this.hasValidConsent(), consentId: 'already-reported' };
+    }
+    this.agreementReported = true;
     const effective = this.effectiveScene(scene);
+    let result = { ok: false, consentId: '' };
     try {
-      const result = await this.submitAgreement(effective);
+      result = await this.submitAgreement(effective);
       if (!result.ok) {
         this.logger.warn('上报同意失败：' + result.consentId);
       }
@@ -245,11 +445,24 @@ export class PrivacyGuard {
     }
     this.resolveNativeAuthorization();
     this.settleDialog({ agreed: true, buttonId, event: 'agree' });
+    return result;
   }
 
   /** 弹窗拒绝回调。 */
   onDialogReject(buttonId: string): void {
+    if (this.dialogSettled) return;
+    this.dialogSettled = true;
+    this.clearNativeConfirmTimer();
     this.settleDialog({ agreed: false, buttonId, event: 'reject' });
+  }
+
+  /**
+   * 重置同意闸门：授权页在 onLoad 时调用，
+   * 保证「JS 点击路径」与「原生事件路径」中先到的那一个完成上报。
+   */
+  resetAgreementGate(): void {
+    this.agreementReported = false;
+    this.dialogSettled = false;
   }
 
   /** 指引版本变更时，重新授权一律按 version_update 场景上报。 */
@@ -275,17 +488,28 @@ export class PrivacyGuard {
   openPrivacyContract(wxApi: WxPrivacySurface): void {
     wxApi.openPrivacyContract({
       success: () => this.logger.info('wx.openPrivacyContract 打开成功'),
-      fail: (err) => this.logger.warn('wx.openPrivacyContract 打开失败：' + JSON.stringify(err)),
+      fail: (err) => this.logger.warn('wx.openPrivacyContract 打开失败：' + String(err)),
     });
   }
 
   private presentDialog(request: DialogRequest): Promise<DialogDecision> {
     if (this.dialogPromise) return this.dialogPromise;
+    this.agreementReported = false;
+    this.dialogSettled = false;
     this.bus.show(request);
     this.dialogPromise = new Promise<DialogDecision>((resolve) => {
       this.dialogResolve = resolve;
     });
     return this.dialogPromise;
+  }
+
+  private toast(title: string): void {
+    if (!this.wxApi) return;
+    try {
+      this.wxApi.showToast({ title, icon: 'none' });
+    } catch (e) {
+      /* 提示失败不影响流程 */
+    }
   }
 
   private readPrivacySetting(wxApi: WxPrivacySurface): Promise<PrivacySetting> {

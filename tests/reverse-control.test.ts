@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { clearApiCallRecords } from "../api/privacy-transport";
 import { createHarness } from "./helpers/harness";
 import { installWxMock, uninstallWxMock, type WxMock } from "./helpers/wx-mock";
+import { getPrivacyUsage, resetPrivacyUsage } from "../utils/privacy-usage";
 
 const repoRoot = join(__dirname, "..");
 
@@ -12,6 +13,7 @@ describe("反向对照：检查确实能变红（守卫缺失/未同意时必须
 
   beforeEach(() => {
     clearApiCallRecords();
+    resetPrivacyUsage();
     wxMock = installWxMock();
   });
 
@@ -20,20 +22,37 @@ describe("反向对照：检查确实能变红（守卫缺失/未同意时必须
   });
 
   it("对照组：不经过守卫直接调用微信隐私接口会立刻发生（说明断言对调用是敏感的）", () => {
-    (wx as never as { chooseMedia: (o: { success: (r: Record<string, unknown>) => void }) => void }).chooseMedia({
-      success: () => undefined,
-    });
+    wxMock.surface.chooseMedia({ success: () => undefined });
     expect(wxMock.privacyApiCalls).toEqual(["chooseMedia"]);
   });
 
-  it("实验组：经过守卫且未同意时同一调用被拦住，调用记录为空", async () => {
+  it("实验组：装上全局 hook 且未同意时同一调用被拦住，原生实现未被触达", async () => {
+    const h = createHarness();
+    h.guard.install(wxMock.surface, wxMock.host);
+
+    wxMock.surface.chooseMedia({ success: () => undefined });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(wxMock.privacyApiCalls).toEqual([]);
+    expect(getPrivacyUsage().guardedCalls).toBe(0);
+  });
+
+  it("反向对照：卸掉全局 hook 后同一调用立即触达原生实现（证明拦截来自 hook 本身）", async () => {
+    const h = createHarness();
+    h.guard.install(wxMock.surface, wxMock.host);
+    h.guard.uninstallHooks();
+
+    wxMock.surface.chooseMedia({ success: () => undefined });
+
+    expect(wxMock.privacyApiCalls).toEqual(["chooseMedia"]);
+  });
+
+  it("实验组：显式 runGuarded 且未同意时调用不执行，抛出拒绝错误", async () => {
     const h = createHarness();
     let invoked = false;
     const pending = h.guard.runGuarded("chooseMedia", async () => {
       invoked = true;
-      (wx as never as { chooseMedia: (o: { success: (r: Record<string, unknown>) => void }) => void }).chooseMedia({
-        success: () => undefined,
-      });
       return "done";
     });
     await Promise.resolve();

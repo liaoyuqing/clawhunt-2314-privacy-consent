@@ -10,7 +10,7 @@
   <view slot="content" class="dialog-extra">
     <view wx:if="{{changeSummary.length}}" class="dialog-change">
       <view class="dialog-change-title">变更摘要</view>
-      <view wx:for="{{changeSummary}}" wx:key="*this" class="dialog-change-item">{{item}}</view>
+      <view class="dialog-for" wx:for="{{changeSummary}}" wx:key="*this" class="dialog-change-item">{{item}}</view>
     </view>
     <view wx:if="{{policyVersion}}" class="dialog-version">指引版本：{{policyVersion}}</view>
     <view wx:if="{{apiName}}" class="dialog-api">触发接口：{{apiName}}</view>
@@ -21,6 +21,7 @@
       class="dialog-agree"
       open-type="agreePrivacyAuthorization"
       bindagreeprivacyauthorization="onAgreeNative"
+      bindtap="onAgreeTap"
     >{{confirmText}}</button>
   </view>
   <view slot="cancel-btn" class="dialog-actions">

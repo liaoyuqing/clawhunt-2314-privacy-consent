@@ -38,6 +38,7 @@ async function state(mp) {
       usage: g.privacyUsage(),
       posts: g.privacyConsentPosts(),
       apiCalls: g.privacyApiCalls(),
+      hook: g.privacyHookStatus(),
     };
   });
 }
@@ -48,7 +49,18 @@ async function stack(mp) {
 }
 
 async function refresh() {
-  cli(['simulator_refresh', '--project', ROOT]);
+  // 开发者工具 CLI 的 skill-cli 形式需要带 client name，并且返回异步任务 id，
+  // 必须轮询任务结果确认刷新真正完成，再等编译结束。
+  const out = cli(['-c', 'wechatide', 'simulator_refresh', '--project', ROOT]);
+  const m = /"taskId"\s*:\s*"([^"]+)"/.exec(out);
+  if (m) {
+    for (let i = 0; i < 40; i++) {
+      const res = cli(['-c', 'wechatide', 'polling_task_result', '--task-id', m[1]]);
+      if (/"status"\s*:\s*"success"/.test(res)) break;
+      if (/"status"\s*:\s*"failed"/.test(res)) break;
+      await sleep(1500);
+    }
+  }
   await sleep(22000);
 }
 

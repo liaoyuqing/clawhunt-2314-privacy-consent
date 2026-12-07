@@ -11,17 +11,27 @@ export type NeedHandler = (
   event: unknown
 ) => void;
 
+export type ControlledApiName = "getPhoneNumber" | "chooseMedia" | "scanCode" | "getLocation";
+
+export interface ControlledApiOptions {
+  success?: (res: Record<string, unknown>) => void;
+  fail?: (err: { errMsg?: string }) => void;
+  complete?: (res?: unknown) => void;
+  [key: string]: unknown;
+}
+
 export interface WxSurface {
   getPrivacySetting(opts: { success: (res: PrivacySetting) => void; fail?: (err: unknown) => void }): void;
   onNeedPrivacyAuthorization(cb: NeedHandler): void;
   offNeedPrivacyAuthorization(cb: unknown): void;
   openPrivacyContract(opts?: { success?: (res: unknown) => void; fail?: (err: unknown) => void }): void;
   showToast(opts: ToastCall): void;
+  canIUse(schema: string): boolean;
   request(opts: { success?: (res: { data: unknown }) => void; fail?: (err: unknown) => void }): void;
-  getPhoneNumber(opts?: { success?: (res: Record<string, unknown>) => void }): void;
-  chooseMedia(opts?: { success?: (res: Record<string, unknown>) => void }): void;
-  scanCode(opts?: { success?: (res: Record<string, unknown>) => void }): void;
-  getLocation(opts?: { success?: (res: Record<string, unknown>) => void }): void;
+  getPhoneNumber(opts?: ControlledApiOptions): void;
+  chooseMedia(opts?: ControlledApiOptions): void;
+  scanCode(opts?: ControlledApiOptions): void;
+  getLocation(opts?: ControlledApiOptions): void;
   getStorageSync(key: string): string;
   setStorageSync(key: string, value: string): void;
   removeStorageSync(key: string): void;
@@ -30,20 +40,29 @@ export interface WxSurface {
 }
 
 /** 微信隐私接口：同意前不得被调用。 */
-export const PRIVACY_WX_APIS = ["getPhoneNumber", "chooseMedia", "scanCode", "getLocation"] as const;
+export const PRIVACY_WX_APIS: ControlledApiName[] = ["getPhoneNumber", "chooseMedia", "scanCode", "getLocation"];
 
 export interface WxMock {
   /** 传给 PrivacyGuard 的 wx 表面 */
   surface: WxSurface;
+  /** 全局 wx 宿主：守卫在这里改写受控接口 */
+  host: Record<string, unknown>;
   privacySetting: PrivacySetting;
   onNeedPrivacyAuthorizationCalls: number;
   openPrivacyContractCalls: number;
   toasts: ToastCall[];
   nativeResolutions: Array<{ event: string; buttonId: string }>;
-  /** 被调用过的微信隐私接口名（按调用顺序） */
+  /** 已经触达原生实现的受控接口（按调用顺序） */
   privacyApiCalls: string[];
+  /** 守卫改写后被调用的受控接口（无论是否放行到原生实现） */
+  guardedApiAttempts: string[];
+  /** 原生能力探测结果：true 表示支持 button.open-type.agreePrivacyAuthorization */
+  nativeAgreeSupported: boolean;
   setPrivacySetting(setting: Partial<PrivacySetting>): void;
+  setNativeAgreeSupported(supported: boolean): void;
   triggerNeedPrivacyAuthorization(event?: unknown): void;
+  /** 替换某个受控接口的原生实现，用于断言「同意后确实透传到原生实现」 */
+  setNativeImplementation(name: ControlledApiName, impl: (opts?: ControlledApiOptions) => void): void;
   reset(): void;
 }
 
@@ -51,6 +70,8 @@ export interface WxMock {
 export function installWxMock(options?: {
   needAuthorization?: boolean;
   needPrivacyAuthorization?: boolean;
+  /** 是否模拟支持原生 agreePrivacyAuthorization 按钮能力，默认 false（离线环境） */
+  nativeAgreeSupported?: boolean;
 }): WxMock {
   const g = globalThis as never as Record<string, unknown>;
   const handlers: NeedHandler[] = [];
@@ -66,15 +87,20 @@ export function installWxMock(options?: {
     toasts: [] as ToastCall[],
     nativeResolutions: [] as Array<{ event: string; buttonId: string }>,
     privacyApiCalls: [] as string[],
+    guardedApiAttempts: [] as string[],
+    nativeAgreeSupported: options ? !!options.nativeAgreeSupported : false,
   };
 
-  const privacyApiStub = (name: string) => (opts?: {
-    success?: (res: Record<string, unknown>) => void;
-    fail?: (err: { errMsg?: string }) => void;
-  }) => {
+  const natives: Record<string, (opts?: ControlledApiOptions) => void> = {};
+
+  const defaultNative = (name: string) => (opts?: ControlledApiOptions) => {
     state.privacyApiCalls.push(name);
     if (opts && opts.success) opts.success({ code: "mock-" + name });
   };
+
+  for (const name of PRIVACY_WX_APIS) {
+    natives[name] = defaultNative(name);
+  }
 
   const surface: WxSurface = {
     getPrivacySetting(opts) {
@@ -98,13 +124,17 @@ export function installWxMock(options?: {
     showToast(opts: ToastCall) {
       state.toasts.push({ title: opts.title, icon: opts.icon, duration: opts.duration });
     },
+    canIUse(schema: string) {
+      if (schema.indexOf("agreePrivacyAuthorization") >= 0) return state.nativeAgreeSupported;
+      return true;
+    },
     request(opts) {
       if (opts && opts.success) opts.success({ data: { code: 0, message: "ok", data: null } });
     },
-    getPhoneNumber: privacyApiStub("getPhoneNumber"),
-    chooseMedia: privacyApiStub("chooseMedia"),
-    scanCode: privacyApiStub("scanCode"),
-    getLocation: privacyApiStub("getLocation"),
+    getPhoneNumber: (opts?: ControlledApiOptions) => natives.getPhoneNumber(opts),
+    chooseMedia: (opts?: ControlledApiOptions) => natives.chooseMedia(opts),
+    scanCode: (opts?: ControlledApiOptions) => natives.scanCode(opts),
+    getLocation: (opts?: ControlledApiOptions) => natives.getLocation(opts),
     getStorageSync: () => "",
     setStorageSync: () => undefined,
     removeStorageSync: () => undefined,
@@ -116,6 +146,7 @@ export function installWxMock(options?: {
 
   const mock: WxMock = {
     surface,
+    host: surface as unknown as Record<string, unknown>,
     get privacySetting() {
       return state.privacySetting;
     },
@@ -134,8 +165,17 @@ export function installWxMock(options?: {
     get privacyApiCalls() {
       return state.privacyApiCalls;
     },
+    get guardedApiAttempts() {
+      return state.guardedApiAttempts;
+    },
+    get nativeAgreeSupported() {
+      return state.nativeAgreeSupported;
+    },
     setPrivacySetting(setting: Partial<PrivacySetting>) {
       state.privacySetting = { ...state.privacySetting, ...setting };
+    },
+    setNativeAgreeSupported(supported: boolean) {
+      state.nativeAgreeSupported = supported;
     },
     triggerNeedPrivacyAuthorization(event?: unknown) {
       handlers.slice().forEach((h) => {
@@ -145,12 +185,16 @@ export function installWxMock(options?: {
         h(resolve, event || { type: "needPrivacyAuthorization" });
       });
     },
+    setNativeImplementation(name: ControlledApiName, impl: (opts?: ControlledApiOptions) => void) {
+      natives[name] = impl;
+    },
     reset() {
       state.toasts.length = 0;
       state.nativeResolutions.length = 0;
       state.onNeedPrivacyAuthorizationCalls = 0;
       state.openPrivacyContractCalls = 0;
       state.privacyApiCalls.length = 0;
+      state.guardedApiAttempts.length = 0;
     },
   };
   return mock;

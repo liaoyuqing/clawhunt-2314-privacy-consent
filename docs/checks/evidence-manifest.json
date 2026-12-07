@@ -3,85 +3,95 @@
   "checks": [
     {
       "path": "docs/checks/ac-states.log",
-      "bytes": 4162,
-      "lines": 35
+      "bytes": 4906,
+      "lines": 38
+    },
+    {
+      "path": "docs/checks/ac-states.raw.log",
+      "bytes": 4455,
+      "lines": 34
+    },
+    {
+      "path": "docs/checks/build.log",
+      "bytes": 204,
+      "lines": 7
     },
     {
       "path": "docs/checks/screenshots.log",
-      "bytes": 2207,
-      "lines": 26
+      "bytes": 2224,
+      "lines": 25
     },
     {
       "path": "docs/checks/typecheck.log",
-      "bytes": 183,
+      "bytes": 233,
       "lines": 8
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 755,
-      "lines": 21
+      "bytes": 853,
+      "lines": 24
     }
   ],
   "screenshots": [
     {
       "path": "docs/screenshots/ac1-01-first-launch-consent-page.png",
-      "bytes": 85546,
-      "lines": 295
+      "bytes": 55377,
+      "lines": 194
     },
     {
       "path": "docs/screenshots/ac1-02-first-launch-consent-page.png",
-      "bytes": 85511,
-      "lines": 278
+      "bytes": 55377,
+      "lines": 194
     },
     {
       "path": "docs/screenshots/ac1-first-launch-consent-page.mp4",
-      "bytes": 51704,
-      "lines": 187
+      "bytes": 53511,
+      "lines": 211
     },
     {
       "path": "docs/screenshots/ac2-01-restricted-activity-list.png",
-      "bytes": 68646,
-      "lines": 218
+      "bytes": 43854,
+      "lines": 176
     },
     {
       "path": "docs/screenshots/ac2-02-restricted-faq.png",
-      "bytes": 62244,
-      "lines": 175
+      "bytes": 41025,
+      "lines": 142
     },
     {
       "path": "docs/screenshots/ac2-03-reconsent-dialog-on-signup.png",
-      "bytes": 90908,
-      "lines": 314
+      "bytes": 56085,
+      "lines": 163
     },
     {
       "path": "docs/screenshots/ac2-restricted-mode-reconsent.mp4",
-      "bytes": 149689,
-      "lines": 551
+      "bytes": 128281,
+      "lines": 495
     },
     {
       "path": "docs/screenshots/ac3-01-consent-page-before-agree.png",
-      "bytes": 85571,
-      "lines": 275
+      "bytes": 55377,
+      "lines": 194
     },
     {
       "path": "docs/screenshots/ac3-02-after-agree-home.png",
-      "bytes": 62421,
-      "lines": 184
+      "bytes": 37019,
+      "lines": 108
     },
     {
       "path": "docs/screenshots/ac4-01-version-update-consent-page.png",
-      "bytes": 108568,
-      "lines": 366
+      "bytes": 70635,
+      "lines": 261
     },
     {
       "path": "docs/screenshots/ac5-01-guard-blocks-chooseMedia.png",
-      "bytes": 81700,
-      "lines": 262
+      "bytes": 49776,
+      "lines": 148
     },
     {
       "path": "docs/screenshots/ac5-02-guard-allowed-chooseMedia-executed.png",
-      "bytes": 39713,
-      "lines": 120
+      "bytes": 22660,
+      "lines": 53
     }
   ]
 }

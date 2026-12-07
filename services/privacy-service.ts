@@ -3,7 +3,7 @@ import { createPrivacyApiClient } from "../api/privacy-client";
 import { createWxStore } from "../utils/consent-store";
 import { privacyDialogBus } from "../utils/privacy-dialog-bus";
 import { PrivacyGuard, type GuardLogger } from "../utils/privacy-guard";
-import { wxSurface } from "../utils/wx-surface";
+import { wxHookHost, wxSurface } from "../utils/wx-surface";
 import type { StartupDecision } from "../utils/privacy-types";
 
 export interface PrivacyService {
@@ -50,7 +50,8 @@ export function createPrivacyService(scenario?: MockScenario): PrivacyService {
  */
 export function bootPrivacyService(service: PrivacyService): Promise<StartupDecision | null> {
   const surface = wxSurface();
-  service.guard.install(surface);
+  // 全局改写受控隐私接口：未同意时这些接口不会触达原生实现。
+  service.guard.install(surface, wxHookHost());
   service.bootPromise = service.guard
     .boot(surface)
     .then((decision) => {

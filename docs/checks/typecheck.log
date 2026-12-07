@@ -1,7 +1,7 @@
-# 类型检查实跑输出
-# 命令: npm run typecheck  =>  npx tsc -p tsconfig.json --noEmit
-# 运行环境: Node v26.13.1 / npm 11.20.0 / TypeScript 5.9.3
+# 类型检查实跑输出（命令: npx tsc -p tsconfig.json --noEmit）
+# 运行环境: Node v26.13.1 / TypeScript 5.9.3 / Windows
+# 采集时间: 2026-12-07T06:40:02.848Z
 
-```
+(tsc 无任何输出，表示 0 错误)
+
 TYPECHECK_EXIT=0
-```

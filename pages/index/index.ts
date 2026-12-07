@@ -80,8 +80,9 @@ Page({
     }
     wx.showToast({ title: "需要同意隐私授权后使用", icon: "none" });
   },
-  onDialogAgree() {
-    getPrivacyService().guard.onDialogAgree("on_demand", "agree-privacy-authorization");
+  onDialogAgree(event?: { detail?: { source?: string } }) {
+    const source = event && event.detail && event.detail.source === 'native' ? 'native' : 'js';
+    getPrivacyService().guard.onDialogAgree("on_demand", "agree-privacy-authorization", source);
   },
   onDialogReject() {
     getPrivacyService().guard.onDialogReject("reject-privacy-authorization");

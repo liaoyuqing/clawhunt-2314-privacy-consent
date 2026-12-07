@@ -18,6 +18,8 @@ App({
       getApiCallRecords()
         .filter((r) => r.method === "POST")
         .map((r) => JSON.stringify({ url: r.url, data: r.data })),
+    /** 全局隐私守卫的 hook 状态：哪些受控接口已被改写接管。 */
+    privacyHookStatus: () => getPrivacyService().guard.hookStatus(),
   },
   onLaunch() {
     this.globalData.launchCount = (this.globalData.launchCount || 0) + 1;

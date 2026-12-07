@@ -39,9 +39,19 @@ Component({
     },
   },
   methods: {
-    /** 同意按钮使用 open-type="agreePrivacyAuthorization"，回调里才允许上报同意。 */
+    /**
+     * 同意按钮的 JS 事件路径：点击即产生「用户已同意」。
+     * 离线环境与单元测试没有原生 open-type 行为时，靠这条路径驱动同意流程。
+     */
+    onAgreeTap() {
+      this.triggerEvent("agree", { scene: this.properties.scene, source: "js" });
+    },
+    /**
+     * 原生 open-type="agreePrivacyAuthorization" 的回调路径：真机上由微信触发。
+     * 与 onAgreeTap 共用同一个 agree 事件，守卫侧保证只上报一次。
+     */
     onAgreeNative() {
-      this.triggerEvent("agree", { scene: this.properties.scene, native: true });
+      this.triggerEvent("agree", { scene: this.properties.scene, source: "native" });
     },
     onCancel() {
       this.triggerEvent("reject", { scene: this.properties.scene });

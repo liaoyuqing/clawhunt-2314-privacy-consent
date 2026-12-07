@@ -3,12 +3,14 @@ import { clearApiCallRecords } from "../api/privacy-transport";
 import { createHarness } from "./helpers/harness";
 import { installWxMock, PRIVACY_WX_APIS, uninstallWxMock, type WxMock } from "./helpers/wx-mock";
 import { PrivacyConsentRejectedError } from "../utils/privacy-guard";
+import { getPrivacyUsage, resetPrivacyUsage } from "../utils/privacy-usage";
 
 describe("AC5 隐私守卫：chooseMedia 前触发弹窗，同意后原调用继续；拒绝则 reject + toast", () => {
   let wxMock: WxMock;
 
   beforeEach(() => {
     clearApiCallRecords();
+    resetPrivacyUsage();
     wxMock = installWxMock();
   });
 
@@ -73,6 +75,37 @@ describe("AC5 隐私守卫：chooseMedia 前触发弹窗，同意后原调用继
 
   it("四个受控隐私接口都在守卫清单内", () => {
     expect(PRIVACY_WX_APIS).toEqual(["getPhoneNumber", "chooseMedia", "scanCode", "getLocation"]);
+  });
+
+  it("全局 hook 生效时：wx.chooseMedia 在同意前不触达原生实现，同意后原调用继续执行", async () => {
+    const h = createHarness();
+    h.guard.install(wxMock.surface, wxMock.host);
+
+    let succeeded = false;
+    wxMock.surface.chooseMedia({
+      success: (res) => {
+        succeeded = res.code === "mock-chooseMedia";
+      },
+      fail: () => undefined,
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // 弹窗已出现，原始实现未被触达
+    expect(h.bus.getState().visible).toBe(true);
+    expect(wxMock.privacyApiCalls).toEqual([]);
+    expect(getPrivacyUsage().guardedCalls).toBe(0);
+
+    await h.guard.onDialogAgree("on_demand", "agree-privacy-authorization", "js");
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // 同意后同一调用继续执行到原生实现
+    expect(wxMock.privacyApiCalls).toEqual(["chooseMedia"]);
+    expect(succeeded).toBe(true);
+    expect(getPrivacyUsage().guardedCalls).toBe(1);
+    expect(getPrivacyUsage().guardedBreakdown.chooseMedia).toBe(1);
   });
 
   it("wx.onNeedPrivacyAuthorization 注册后触发会弹自定义授权弹窗", async () => {

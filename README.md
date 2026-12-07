@@ -21,13 +21,14 @@ api/
 utils/
   privacy-types.ts         领域类型
   privacy-guard.ts         隐私守卫：启动拦截 / 弹窗决策 / 受控接口放行
+  privacy-hook.ts          受控隐私接口的全局改写（保存原生实现 → 换上守卫实现 → 可还原）
   privacy-startup.ts       启动决策纯函数（need_reconsent 优先）
   privacy-dialog-bus.ts    授权弹窗总线（guard ↔ 弹窗组件）
   restricted-routes.ts     受限模式路由表
   consent-store.ts         同意状态本地存储
   privacy-usage.ts         运行时计数器（受控接口调用次数、同意上报次数）
   wx-surface.ts            全局 wx → 守卫接口的适配层
-components/privacy-dialog/ 自定义授权弹窗组件（TDesign dialog + 原生 agreePrivacyAuthorization 按钮）
+components/privacy-dialog/ 自定义授权弹窗组件（TDesign dialog + 原生 agreePrivacyAuthorization 按钮 + JS 点击路径）
 pages/
   index/                   首页（展示隐私状态与接口调用次数）
   privacy/consent/         隐私首次授权页（同意 / 暂不同意 / 查看完整指引）
@@ -45,7 +46,7 @@ docs/screenshots/          微信开发者工具模拟器截图与录屏
 scripts/
   copy-tdesign.mjs          把 tdesign-miniprogram 拷进 miniprogram_npm
   evidence-manifest.mjs     汇总 docs/checks 与 docs/screenshots 证据清单
-  simulator-evidence/       模拟器取证脚本（AC1-AC5，生成 ac-states.log）
+  simulator-evidence/       模拟器取证脚本（AC1-AC5 与录屏取帧，生成 ac-states.log）
 ```
 
 ## 运行环境
@@ -73,6 +74,25 @@ npm run verify       # typecheck + test + build + evidence 全量校验
 
 用微信开发者工具「导入项目」选择本仓库根目录即可编译运行（`project.config.json` 已带 `appid` 与编译模式列表）。
 
+## 全局隐私守卫（本单核心机制）
+
+守卫不是「要求业务手动包裹每个隐私接口」，而是在小程序启动时**直接改写全局 wx 上的受控接口**：
+
+| 受控接口 | 改写方式 | 未同意时 | 已同意时 |
+| --- | --- | --- | --- |
+| `wx.chooseMedia` | 保存原实现 → 换成守卫实现 | 不触达原生实现，改走授权弹窗 | 记一次受控调用后透传原生实现 |
+| `wx.getLocation` | 同上 | 同上 | 同上 |
+| `wx.scanCode` | 同上 | 同上 | 同上 |
+| `wx.getPhoneNumber` | 同上（按钮事件下发凭证时以按钮链路为准） | 同上 | 同上 |
+
+- 保存/还原：`utils/privacy-hook.ts` 的 `installPrivacyHooks(host, delegate)` 返回 `{ snapshots, absent, failed }`，
+  每条 snapshot 保存 `original`；`restorePrivacyHooks(host, snapshots)` 把原实现写回。`guard.uninstallHooks()` 即调用它。
+- 运行环境没有同名 `wx` 方法时记为 `absent`（如模拟器的 `getPhoneNumber`），存在但不允许改写时记为 `failed` 并还原。
+- 当前 hook 状态可从 `getApp().globalData.privacyHookStatus()` 读取（`{ hooked, absent, failed, total }`）。
+- 弹窗同意按钮同时具备两条路径：`open-type="agreePrivacyAuthorization"` 的原生回调 `bindagreeprivacyauthorization`，
+  以及 `bindtap` 的 JS 路径。无原生能力的环境（单元测试 / 离线）由 JS 路径完成同意；
+  原生能力可用时以原生事件为准，JS 路径只登记等待，不代替用户同意。同一轮授权只上报一次。
+
 ## 隐私接口与业务接口
 
 | 用途 | 方法 | 路径 |
@@ -81,8 +101,10 @@ npm run verify       # typecheck + test + build + evidence 全量校验
 | 同意状态 | GET | `/api/mini/privacy/consents/status` |
 | 上报同意 | POST | `/api/mini/privacy/consents`（`action=agree`、`scene=first_launch` / `version_update` / `on_demand`） |
 
-同意上报只发生在 `open-type="agreePrivacyAuthorization"` 按钮的 `bindagreeprivacyauthorization` 回调里，
-普通 `bindtap` 不会触发上报（见 `pages/privacy/consent/index.ts`）。
+同意上报入口有两个且互斥（同一轮只上报一次）：`open-type="agreePrivacyAuthorization"` 的
+`bindagreeprivacyauthorization` 原生回调，以及按钮的 `bindtap` JS 路径。原生能力可用时 `bindtap` 只登记等待、
+由原生事件完成上报；无原生能力时由 `bindtap` 直接上报（见 `utils/privacy-guard.ts` 的 `onDialogAgree` 与
+`components/privacy-dialog/privacy-dialog.wxml`）。
 
 ## mock 场景切换（开发者工具模拟器复现用）
 
@@ -120,9 +142,10 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（8 个测试文件 / 35 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（10 个测试文件 / 49 个用例全绿，退出码 0）；
 - `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
-- `docs/checks/ac-states.log`：每条 AC 的状态项、期望值与实测值（纯文本，可直接核对，字段：AC / 状态项 / 期望值 / 实测值 / 证据文件）；
+- `docs/checks/build.log`：TDesign 组件构建实跑输出（`node scripts/copy-tdesign.mjs`，退出码 0）；
+- `docs/checks/ac-states.log`：每条 AC 的状态项、期望值、实测值与判定（纯文本，可直接核对，字段：AC / 状态项 / 期望值 / 实测值 / 判定 / 证据文件）；
 - `docs/checks/screenshots.log`：模拟器截图与录屏清单（含文件名与时长）；
 - `docs/checks/evidence-manifest.json`：证据清单（脚本生成）；
 - `docs/screenshots/`：模拟器截图与录屏文件；
@@ -135,8 +158,8 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 | 文件 | 时长 | 覆盖内容 |
 | --- | --- | --- |
-| `docs/screenshots/ac1-first-launch-consent-page.mp4` | 15.8 秒 | 清除本地数据后首次启动，直接进入隐私授权页；同意前受控隐私接口调用次数 0 |
-| `docs/screenshots/ac2-restricted-mode-reconsent.mp4` | 25.9 秒 | 点「暂不同意」进入受限模式，浏览活动列表与常见问题，点「立即报名」再次弹出授权弹窗 |
+| `docs/screenshots/ac1-first-launch-consent-page.mp4` | 11.3 秒 | 清除本地数据后首次启动，直接进入隐私授权页；同意前受控隐私接口调用次数 0 |
+| `docs/screenshots/ac2-restricted-mode-reconsent.mp4` | 21.5 秒 | 点「暂不同意」进入受限模式，浏览活动列表与常见问题，点「立即报名」再次弹出授权弹窗 |
 
 截图与录屏中的业务数据全部为虚构数据。
 

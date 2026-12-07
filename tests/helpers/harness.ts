@@ -12,7 +12,7 @@ export interface Harness {
   logs: string[];
 }
 
-export function createHarness(): Harness {
+export function createHarness(options?: { nativeConfirmDelayMs?: number }): Harness {
   const state = createMockState();
   const api = createPrivacyApiClient(createMockTransport(state));
   const store = createMemoryStore();
@@ -22,6 +22,12 @@ export function createHarness(): Harness {
     info: (m) => logs.push('info ' + m),
     warn: (m) => logs.push('warn ' + m),
   };
-  const guard = new PrivacyGuard({ api, store, logger, dialogBus: bus });
+  const guard = new PrivacyGuard({
+    api,
+    store,
+    logger,
+    dialogBus: bus,
+    nativeConfirmDelayMs: options ? options.nativeConfirmDelayMs : undefined,
+  });
   return { guard, store, bus, state, logs };
 }

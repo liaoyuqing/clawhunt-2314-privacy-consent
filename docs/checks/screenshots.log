@@ -1,13 +1,13 @@
 # 模拟器截图与录屏清单
-# 采集方式: 微信开发者工具（稳定版，基础库 3.6.4）模拟器，miniprogram-automator 直连自动化端口取帧
+# 采集方式: 微信开发者工具（稳定版，基础库 3.6.4）模拟器，miniprogram-automator 直连本机自动化端口取帧
 # 重要声明: 以下录屏是**微信开发者工具模拟器录屏，不是真机录屏**（当前环境没有可用真机与真机调试通道）
-# 模拟器无法直接导出视频，录屏由模拟器截图序列经 ffmpeg 合成；所有业务数据为虚构数据
+# 录屏由模拟器截图序列经 ffmpeg 合成（fps 由帧时间戳决定，分辨率 434x938）；所有业务数据为虚构数据
 
 ## 录屏
 | 文件 | 时长 | 覆盖内容 |
 | --- | --- | --- |
-| docs/screenshots/ac1-first-launch-consent-page.mp4 | 00:00:15 | 清除本地数据后首次启动，直接进入隐私授权页；同意前受控隐私接口调用次数 0 |
-| docs/screenshots/ac2-restricted-mode-reconsent.mp4 | 00:00:26 | 点「暂不同意」进入受限模式，可浏览活动列表与常见问题，点「立即报名」再次弹出授权弹窗 |
+| docs/screenshots/ac1-first-launch-consent-page.mp4 | 11.3 秒 | 清除本地数据后首次启动，直接进入隐私授权页；同意前受控隐私接口调用次数 0 |
+| docs/screenshots/ac2-restricted-mode-reconsent.mp4 | 21.5 秒 | 点「暂不同意」进入受限模式，浏览活动列表与常见问题，点「立即报名」再次弹出授权弹窗 |
 
 ## 截图
 | 文件 | 覆盖内容 |
@@ -22,4 +22,3 @@
 | docs/screenshots/ac4-01-version-update-consent-page.png | AC4 隐私指引已更新弹窗（变更摘要 3 条 + 当前指引版本） |
 | docs/screenshots/ac5-01-guard-blocks-chooseMedia.png | AC5 守卫在 chooseMedia 之前弹出授权弹窗，原调用尚未执行 |
 | docs/screenshots/ac5-02-guard-allowed-chooseMedia-executed.png | AC5 弹窗同意后原调用继续执行（原调用是否已执行 = true） |
-

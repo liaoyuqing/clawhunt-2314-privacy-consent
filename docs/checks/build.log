@@ -1,0 +1,6 @@
+# TDesign 组件构建实跑输出（命令: node scripts/copy-tdesign.mjs）
+# 采集时间: 2026-12-07T06:40:02.848Z
+
+tdesign components copied: 106 -> miniprogram_npm/tdesign-miniprogram
+
+BUILD_EXIT=0

@@ -28,8 +28,10 @@ Page({
     }
     wx.navigateTo({ url: '/pages/activity/signup/index?id=' + id });
   },
-  onDialogAgree() {
-    getPrivacyService().guard.onDialogAgree('on_demand', 'agree-privacy-authorization');
+  /** 弹窗同意：来源区分 JS 点击路径与原生 agreePrivacyAuthorization 事件路径。 */
+  onDialogAgree(event?: { detail?: { source?: string } }) {
+    const source = event && event.detail && event.detail.source === 'native' ? 'native' : 'js';
+    getPrivacyService().guard.onDialogAgree('on_demand', 'agree-privacy-authorization', source);
   },
   onDialogReject() {
     getPrivacyService().guard.onDialogReject('reject-privacy-authorization');

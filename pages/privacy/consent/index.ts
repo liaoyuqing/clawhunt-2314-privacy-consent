@@ -23,6 +23,8 @@ Page({
     const scene = query && query.scene === "version_update" ? "version_update" : "first_launch";
     this.setData({ scene, versionUpdate: scene === "version_update" });
     const service = getPrivacyService();
+    // 新一轮授权：重置同意闸门，保证 JS 路径与原生路径中先到的一个完成上报。
+    service.guard.resetAgreementGate();
     service.guard
       .loadPolicy()
       .then((policy) => {
@@ -46,24 +48,27 @@ Page({
     service.guard.openPrivacyContract(wxSurface());
     wx.navigateTo({ url: "/pages/privacy/full/index" });
   },
-  /** 同意按钮点击：真正的上报发生在 bindagreeprivacyauthorization 回调里。 */
+  /** 同意按钮点击：原生能力可用时以原生事件为准，否则走 JS 路径直接上报。 */
   onAgreeTap() {
     this.setData({ submitting: true });
+    const service = getPrivacyService();
+    void service.guard.onDialogAgree(this.data.scene, "agree-privacy-authorization", "js").then((result) => {
+      if (result.consentId === "awaiting-native-event") return;
+      this.onAgreeResult(result.ok);
+    });
   },
   /** open-type=agreePrivacyAuthorization 的回调：在此上报一次 POST consents。 */
   async onAgreePrivacyAuthorization() {
     if (this.data.reported || this.data.agreed) return;
     this.setData({ reported: true });
     const service = getPrivacyService();
-    try {
-      const result = await service.guard.submitAgreement(this.data.scene);
-      this.setData({ agreed: result.ok, submitting: false });
-      if (result.ok) {
-        wx.reLaunch({ url: "/pages/index/index" });
-      }
-    } catch (err) {
-      service.logger.warn("同意上报失败：" + String(err));
-      this.setData({ submitting: false });
+    const result = await service.guard.onDialogAgree(this.data.scene, "agree-privacy-authorization", "native");
+    this.onAgreeResult(result.ok);
+  },
+  onAgreeResult(ok: boolean) {
+    this.setData({ agreed: ok, submitting: false });
+    if (ok) {
+      wx.reLaunch({ url: "/pages/index/index" });
     }
   },
   /** 暂不同意：进入受限模式，仅可浏览公开活动列表与常见问题。 */
