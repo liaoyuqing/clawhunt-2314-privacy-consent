@@ -193,8 +193,11 @@ export class PrivacyGuard {
     const hasOfficial = typeof wxApi.onNeedPrivacyAuthorization === 'function';
     if (hasOfficial && !this.installed) {
       this.installed = true;
-      this.nativeHandler = (resolve, event) => {
-        this.pendingNativeResolve = resolve;
+      this.nativeHandler = (resolveToPlatform, event) => {
+        // 官方签名是 (resolve, event)：第一个参数只用于把授权结果回传平台，
+        // 调用时必须传 { event: 'agree' | 'disagree', buttonId }；本回调不返回
+        // 任何 Promise，也没有 reject —— 它不是自造的 Promise 协议。
+        this.pendingNativeResolve = resolveToPlatform;
         this.logger.info('wx.onNeedPrivacyAuthorization 触发：' + JSON.stringify(event));
         // 上一轮已超时：这是平台发起的新的授权请求，重新开始一轮等待。
         if (this.officialWaitExpired) {

@@ -1,23 +1,27 @@
 $ npx vitest run
-RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
 
- ✓ tests/startup-and-mock.test.ts (8 tests) 4ms
- ✓ tests/ac4-version-update.test.ts (3 tests) 5ms
- ✓ tests/ac1-startup-guard.test.ts (4 tests) 6ms
- ✓ tests/safety-hardening.test.ts (6 tests) 6ms
- ✓ tests/global-hook.test.ts (6 tests) 7ms
- ✓ tests/ac2-restricted-mode.test.ts (4 tests) 6ms
- ✓ tests/ac3-consent-report.test.ts (3 tests) 8ms
- ✓ tests/ac5-privacy-guard.test.ts (6 tests) 8ms
- ✓ tests/reverse-control.test.ts (7 tests) 9ms
- ✓ tests/offline-consent-path.test.ts (5 tests) 9ms
- ✓ tests/official-timeout.test.ts (7 tests) 10ms
- ✓ tests/restricted-entry.test.ts (6 tests) 26ms
+ RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
+
+ ✓ tests/startup-and-mock.test.ts (8 tests) 5ms
+ ✓ tests/ac1-startup-guard.test.ts (4 tests) 5ms
+ ✓ tests/ac4-version-update.test.ts (3 tests) 6ms
+ ✓ tests/reverse-control.test.ts (7 tests) 7ms
+ ✓ tests/ac3-consent-report.test.ts (3 tests) 7ms
+ ✓ tests/ac5-privacy-guard.test.ts (6 tests) 7ms
+ ✓ tests/safety-hardening.test.ts (6 tests) 7ms
+ ✓ tests/official-callback-contract.test.ts (3 tests) 10ms
+ ✓ tests/global-hook.test.ts (6 tests) 11ms
+ ✓ tests/ac2-restricted-mode.test.ts (4 tests) 9ms
+ ✓ tests/official-timeout.test.ts (7 tests) 13ms
+ ✓ tests/offline-consent-path.test.ts (5 tests) 26ms
+ ✓ tests/restricted-entry.test.ts (6 tests) 42ms
  ✓ tests/consent-store.test.ts (3 tests) 3ms
+ ✓ tests/restricted-flow.test.ts (5 tests) 46ms
 
- Test Files  13 passed (13)
-      Tests  68 passed (68)
-   Start at  20:03:32
-   Duration  1.15s (import 40%, transform 35%, tests 16%, worker 9%)
+ Test Files  15 passed (15)
+      Tests  76 passed (76)
+   Start at  20:18:37
+   Duration  1.39s (transform 61%, import 22%, tests 12%, worker 5%)
+
 
 EXIT=0

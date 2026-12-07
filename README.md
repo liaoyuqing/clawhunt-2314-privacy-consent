@@ -152,8 +152,10 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（13 个测试文件 / 68 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（15 个测试文件 / 76 个用例全绿，退出码 0）；
 - `tests/restricted-entry.test.ts`：受限模式下首页四个需授权入口先弹窗不跳转、报名页取手机号失败有可见提示的用例；
+- `tests/restricted-flow.test.ts`：AC2 完整流程的离线用例（暂不同意 → 受限浏览放行 → 入口弹窗不跳转 → 同意后继续 → 受控接口 0 次、上报恰好 1 次）；
+- `tests/official-callback-contract.test.ts`：official 回调契约用例（官方双参数签名、只回传 { event, buttonId }、从不返回 Promise）；
 - `tests/official-timeout.test.ts`：official 模式 3 秒超时 fail-closed、迟到授权结果忽略、提前同意清定时器、兜底弹窗不带 open-type 的用例；
 - `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
 - `docs/checks/build.log`：TDesign 组件构建实跑输出（`node scripts/copy-tdesign.mjs`，退出码 0）；
