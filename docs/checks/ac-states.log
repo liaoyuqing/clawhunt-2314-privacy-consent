@@ -1,6 +1,6 @@
 # AC 状态项对照（微信开发者工具模拟器实跑，miniprogram-automator 直连 9421 自动化端口）
 # 运行环境: 微信开发者工具稳定版，基础库 3.6.4；Node v26.13.1 / npm 11.20.0
-# 采集脚本: evidence/auto/run-all-evidence.js（清空本地存储 → 重新编译 → 操作 → 读取页面栈与 globalData）
+# 采集脚本: scripts/simulator-evidence/run-all-evidence.js（清空本地存储 → 重新编译 → 操作 → 读取页面栈与 globalData）
 # 字段: AC | 状态项 | 期望值 | 实测值 | 证据文件
 AC1 | 首次启动落地页 | pages/privacy/consent/index | pages/privacy/consent/index | docs/screenshots/ac1-01-first-launch-consent-page.png
 AC1 | 启动决策 | action=consent-page, scene=first_launch | action=consent-page, scene=first_launch | docs/screenshots/ac1-01-first-launch-consent-page.png

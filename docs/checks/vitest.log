@@ -2,21 +2,19 @@
 # 命令: npm test  =>  npx vitest run
 # 运行环境: Node v26.13.1 / npm 11.20.0（Windows / PowerShell）
 
-```RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
+```RUN  v5.1.2 <repo-root>
 
- ✓ tests/ac3-consent-report.test.ts (3 tests) 6ms
- ✓ tests/ac4-version-update.test.ts (3 tests) 6ms
- ✓ tests/ac1-startup-guard.test.ts (4 tests) 7ms
- ✓ tests/reverse-control.test.ts (5 tests) 8ms
- ✓ tests/ac5-privacy-guard.test.ts (5 tests) 8ms
- ✓ tests/ac2-restricted-mode.test.ts (4 tests) 7ms
- ✓ tests/startup-and-mock.test.ts (8 tests) 9ms
- ✓ tests/consent-store.test.ts (3 tests) 5ms
+ ✓ tests/ac3-consent-report.test.ts (3 tests) 8ms
+ ✓ tests/ac1-startup-guard.test.ts (4 tests) 9ms
+ ✓ tests/ac4-version-update.test.ts (3 tests) 10ms
+ ✓ tests/ac2-restricted-mode.test.ts (4 tests) 9ms
+ ✓ tests/ac5-privacy-guard.test.ts (5 tests) 11ms
+ ✓ tests/reverse-control.test.ts (5 tests) 11ms
+ ✓ tests/startup-and-mock.test.ts (8 tests) 7ms
+ ✓ tests/consent-store.test.ts (3 tests) 4ms
 
  Test Files  8 passed (8)
       Tests  35 passed (35)
-   Start at  11:56:56
-   Duration  1.04s (import 44%, transform 32%, tests 13%, worker 11%)
-
-VITEST_EXIT=0
+   Start at  12:30:48
+   Duration  1.01s (import 40%, transform 37%, tests 13%, worker 9%)
 ```

@@ -3,7 +3,7 @@
   "checks": [
     {
       "path": "docs/checks/ac-states.log",
-      "bytes": 4149,
+      "bytes": 4162,
       "lines": 35
     },
     {
@@ -18,8 +18,8 @@
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 789,
-      "lines": 23
+      "bytes": 755,
+      "lines": 21
     }
   ],
   "screenshots": [
