@@ -42,7 +42,10 @@ services/privacy-service.ts 单例装配（mock / 真实传输层切换点）
 tests/                     vitest 单元测试（含故意易感的反向对照）
 docs/checks/               实跑命令的真实输出日志
 docs/screenshots/          微信开发者工具模拟器截图与录屏
-scripts/                   构建与证据清单脚本
+scripts/
+  copy-tdesign.mjs          把 tdesign-miniprogram 拷进 miniprogram_npm
+  evidence-manifest.mjs     汇总 docs/checks 与 docs/screenshots 证据清单
+  simulator-evidence/       模拟器取证脚本（AC1-AC5，生成 ac-states.log）
 ```
 
 ## 运行环境
@@ -117,17 +120,24 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出；
-- `docs/checks/typecheck.log`：类型检查实跑输出；
-- `docs/checks/ac-states.log`：每条 AC 的状态项、期望值与实测值（纯文本，可直接核对）；
-- `docs/checks/screenshots.log`：微信开发者工具模拟器截图清单；
+- `docs/checks/vitest.log`：单元测试实跑输出（8 个测试文件 / 35 个用例全绿，退出码 0）；
+- `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
+- `docs/checks/ac-states.log`：每条 AC 的状态项、期望值与实测值（纯文本，可直接核对，字段：AC / 状态项 / 期望值 / 实测值 / 证据文件）；
+- `docs/checks/screenshots.log`：模拟器截图与录屏清单（含文件名与时长）；
 - `docs/checks/evidence-manifest.json`：证据清单（脚本生成）；
-- `docs/screenshots/`：模拟器截图与录屏文件。
+- `docs/screenshots/`：模拟器截图与录屏文件；
+- `scripts/simulator-evidence/`：生成上述模拟器证据的脚本（见该目录 README）。
 
 ## 录屏说明
 
 本单录屏由 **微信开发者工具模拟器** 录制，**不是真机录屏**（当前环境没有可用的真机与真机调试通道）。
-模拟器无法直接导出视频文件，因此录屏由模拟器截图序列经 ffmpeg 合成，文件与时长记录在 `docs/checks/screenshots.log`。
+模拟器无法直接导出视频文件，因此录屏由模拟器截图序列经 ffmpeg 合成。
+
+| 文件 | 时长 | 覆盖内容 |
+| --- | --- | --- |
+| `docs/screenshots/ac1-first-launch-consent-page.mp4` | 15.8 秒 | 清除本地数据后首次启动，直接进入隐私授权页；同意前受控隐私接口调用次数 0 |
+| `docs/screenshots/ac2-restricted-mode-reconsent.mp4` | 25.9 秒 | 点「暂不同意」进入受限模式，浏览活动列表与常见问题，点「立即报名」再次弹出授权弹窗 |
+
 截图与录屏中的业务数据全部为虚构数据。
 
 ## 隐私合规说明
