@@ -1,28 +1,60 @@
-$ npx vitest run
+﻿$ npx vitest run
+
 
  RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
 
- ✓ tests/startup-and-mock.test.ts (8 tests) 4ms
- ✓ tests/ac3-consent-report.test.ts (3 tests) 4ms
- ✓ tests/ac5-privacy-guard.test.ts (6 tests) 6ms
- ✓ tests/safety-hardening.test.ts (6 tests) 5ms
- ✓ tests/ac4-version-update.test.ts (3 tests) 5ms
- ✓ tests/official-pending.test.ts (4 tests) 7ms
- ✓ tests/ac1-startup-guard.test.ts (4 tests) 7ms
- ✓ tests/official-callback-contract.test.ts (3 tests) 8ms
- ✓ tests/offline-consent-path.test.ts (5 tests) 9ms
- ✓ tests/global-hook.test.ts (6 tests) 9ms
- ✓ tests/ac2-restricted-mode.test.ts (4 tests) 7ms
- ✓ tests/reverse-control.test.ts (7 tests) 10ms
- ✓ tests/home-blocked.test.ts (2 tests) 17ms
- ✓ tests/restricted-flow.test.ts (6 tests) 23ms
- ✓ tests/restricted-entry.test.ts (6 tests) 22ms
- ✓ tests/consent-store.test.ts (3 tests) 3ms
- ✓ tests/agree-double-channel.test.ts (4 tests) 112ms
- ✓ tests/e2e/platform-sim.test.ts (6 tests) 152ms
+ ✓ tests/ac3-consent-report.test.ts (3 tests) 7ms
+ ✓ tests/startup-and-mock.test.ts (8 tests) 6ms
+ ✓ tests/official-pending.test.ts (4 tests) 11ms
+ ✓ tests/official-callback-contract.test.ts (3 tests) 10ms
+ ✓ tests/ac5-privacy-guard.test.ts (6 tests) 10ms
+ ✓ tests/reverse-control.test.ts (7 tests) 11ms
+ ✓ tests/global-hook.test.ts (6 tests) 10ms
+ ✓ tests/ac4-version-update.test.ts (3 tests) 12ms
+ ✓ tests/ac1-startup-guard.test.ts (4 tests) 13ms
+ ✓ tests/ac2-restricted-mode.test.ts (4 tests) 11ms
+ ✓ tests/safety-hardening.test.ts (6 tests) 13ms
+ ✓ tests/offline-consent-path.test.ts (5 tests) 15ms
+ ✓ tests/home-blocked.test.ts (2 tests) 24ms
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC1/AC2 首启拦截 → 暂不同意 → 受限四入口逐个拦截 → 公开入口直通 → 同意后跳真实路由
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+ ✓ tests/restricted-entry.test.ts (6 tests) 35ms
+ ✓ tests/restricted-flow.test.ts (6 tests) 37ms
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC1/AC2 首启拦截 → 暂不同意 → 受限四入口逐个拦截 → 公开入口直通 → 同意后跳真实路由
+[privacy] wx.openPrivacyContract 打开成功
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3 真实授权页原生回调同意：first_launch 恰上报一次，重复回调不重复上报
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3/AC4 真实 privacy-service：first_launch 与 version_update 两场景互斥且各恰一次
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3/AC4 真实 privacy-service：first_launch 与 version_update 两场景互斥且各恰一次
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"version_update","reason":"need_reconsent"}
+
+ ✓ tests/agree-double-channel.test.ts (4 tests) 67ms
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] wx.onNeedPrivacyAuthorization 触发：{"api":"chooseMedia","trigger":"api","buttonId":""}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] wx.onNeedPrivacyAuthorization 触发：{"api":"chooseMedia","trigger":"api","buttonId":""}
+
+stderr | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] 页面卸载未作答，按拒绝结算（fail-closed）：page-unload
+System.Management.Automation.RemoteException
+ ✓ tests/e2e/platform-sim.test.ts (5 tests) 96ms
+ ✓ tests/consent-store.test.ts (3 tests) 6ms
 
  Test Files  18 passed (18)
-      Tests  86 passed (86)
-   Start at  00:09:59
-   Duration  1.53s (transform 44%, tests 26%, import 23%, worker 6%)
+      Tests  85 passed (85)
+   Start at  02:05:19
+   Duration  1.89s (import 36%, transform 34%, tests 22%, worker 8%)
+
 EXIT=0

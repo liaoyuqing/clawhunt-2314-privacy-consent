@@ -50,6 +50,8 @@ export interface FakePlatform {
   contractOpens: string[];
   settings: { needAuthorization: boolean };
   setNeedAuthorization(value: boolean): void;
+  /** 假平台的本地存储快照（createWxStore 读写的就是它）。 */
+  storage: Map<string, string>;
 }
 
 interface RoundCall {
@@ -80,6 +82,8 @@ export function createFakePlatform(): FakePlatform {
   const relaunches: string[] = [];
   const contractOpens: string[] = [];
   const settings = { needAuthorization: true };
+  // 假平台只提供平台能力：本地存储按 wx.setStorageSync / getStorageSync 的真实语义工作。
+  const storage = new Map<string, string>();
   let round: Round | null = null;
 
   const nativeResult = (api: string): PlatformSuccess =>
@@ -153,9 +157,13 @@ export function createFakePlatform(): FakePlatform {
     reLaunch: (opts) => {
       relaunches.push(opts.url);
     },
-    getStorageSync: () => "",
-    setStorageSync: () => undefined,
-    removeStorageSync: () => undefined,
+    getStorageSync: (key) => (storage.has(key) ? (storage.get(key) as string) : ""),
+    setStorageSync: (key, value) => {
+      storage.set(key, String(value));
+    },
+    removeStorageSync: (key) => {
+      storage.delete(key);
+    },
   };
 
   return {
@@ -169,6 +177,7 @@ export function createFakePlatform(): FakePlatform {
     relaunches,
     contractOpens,
     settings,
+    storage,
     setNeedAuthorization: (value: boolean) => {
       settings.needAuthorization = value;
     },

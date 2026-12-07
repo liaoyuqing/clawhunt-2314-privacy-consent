@@ -8,7 +8,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "vitest run tests/e2e",
+    "e2e": "node scripts/e2e-determinism.mjs",
+    "e2e:vitest": "vitest run tests/e2e",
     "evidence": "node scripts/evidence-manifest.mjs",
     "verify": "npm run typecheck && npm test && npm run build && npm run evidence"
   },

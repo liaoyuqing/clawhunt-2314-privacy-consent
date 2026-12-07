@@ -55,6 +55,8 @@ export interface WxMock {
   nativeResolutions: Array<{ event: string; buttonId: string }>;
   /** 已经触达原生实现的受控接口（按调用顺序） */
   privacyApiCalls: string[];
+  /** 官方事件按 disagree 结算后，原调用收到的失败 errMsg */
+  officialFailures: string[];
   /** 守卫改写后被调用的受控接口（无论是否放行到原生实现） */
   guardedApiAttempts: string[];
   /** wx.navigateTo 的目标（按调用顺序），用于断言"没跳转" */
@@ -66,6 +68,11 @@ export interface WxMock {
   setPrivacySetting(setting: Partial<PrivacySetting>): void;
   setNativeAgreeSupported(supported: boolean): void;
   triggerNeedPrivacyAuthorization(event?: unknown): void;
+  /**
+   * 触发官方事件，并登记一个「平台已发起、正等授权结果」的原调用：
+   * resolve(agree) 走成功、resolve(disagree) 走失败，用于断言原调用不会永久挂起。
+   */
+  triggerNeedPrivacyAuthorizationForCall(api: ControlledApiName, opts: ControlledApiOptions): void;
   /** 替换某个受控接口的原生实现，用于断言「同意后确实透传到原生实现」 */
   setNativeImplementation(name: ControlledApiName, impl: (opts?: ControlledApiOptions) => void): void;
   reset(): void;
@@ -98,6 +105,7 @@ export function installWxMock(options?: {
     toasts: [] as ToastCall[],
     nativeResolutions: [] as Array<{ event: string; buttonId: string }>,
     privacyApiCalls: [] as string[],
+    officialFailures: [] as string[],
     guardedApiAttempts: [] as string[],
     navigations: [] as string[],
     relaunches: [] as string[],
@@ -105,6 +113,7 @@ export function installWxMock(options?: {
   };
 
   const natives: Record<string, (opts?: ControlledApiOptions) => void> = {};
+  const pendingCalls: Array<{ api: ControlledApiName; opts: ControlledApiOptions }> = [];
 
   const defaultNative = (name: string) => (opts?: ControlledApiOptions) => {
     state.privacyApiCalls.push(name);
@@ -188,6 +197,9 @@ export function installWxMock(options?: {
     get privacyApiCalls() {
       return state.privacyApiCalls;
     },
+    get officialFailures() {
+      return state.officialFailures;
+    },
     get guardedApiAttempts() {
       return state.guardedApiAttempts;
     },
@@ -214,6 +226,27 @@ export function installWxMock(options?: {
         h(resolve, event || { type: "needPrivacyAuthorization" });
       });
     },
+    triggerNeedPrivacyAuthorizationForCall(api: ControlledApiName, opts: ControlledApiOptions) {
+      pendingCalls.push({ api, opts });
+      handlers.slice().forEach((h) => {
+        const resolve = (arg: { event: string; buttonId: string }) => {
+          state.nativeResolutions.push(arg);
+          const waiting = pendingCalls.splice(0, pendingCalls.length);
+          for (const call of waiting) {
+            if (arg.event === "agree") {
+              state.privacyApiCalls.push(call.api);
+              if (call.opts.success) call.opts.success({ code: "mock-" + call.api });
+            } else {
+              const errMsg = call.api + ":fail privacy authorization denied";
+              state.officialFailures.push(errMsg);
+              if (call.opts.fail) call.opts.fail({ errMsg });
+            }
+            if (call.opts.complete) call.opts.complete();
+          }
+        };
+        h(resolve, { type: "needPrivacyAuthorization" });
+      });
+    },
     setNativeImplementation(name: ControlledApiName, impl: (opts?: ControlledApiOptions) => void) {
       natives[name] = impl;
     },
@@ -223,6 +256,7 @@ export function installWxMock(options?: {
       state.onNeedPrivacyAuthorizationCalls = 0;
       state.openPrivacyContractCalls = 0;
       state.privacyApiCalls.length = 0;
+      state.officialFailures.length = 0;
       state.guardedApiAttempts.length = 0;
       state.navigations.length = 0;
       state.relaunches.length = 0;

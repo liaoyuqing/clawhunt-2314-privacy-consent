@@ -1,15 +1,45 @@
-$ npm run e2e
-
-> clawhunt-2314-privacy-consent@1.0.0 e2e
-> vitest run tests/e2e
+$ npm run e2e  (node scripts/e2e-determinism.mjs -> npx vitest run tests/e2e x2)
 
 
  RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
 
- ✓ tests/e2e/platform-sim.test.ts (6 tests) 177ms
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC1/AC2 首启拦截 → 暂不同意 → 受限四入口逐个拦截 → 公开入口直通 → 同意后跳真实路由
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC1/AC2 首启拦截 → 暂不同意 → 受限四入口逐个拦截 → 公开入口直通 → 同意后跳真实路由
+[privacy] wx.openPrivacyContract 打开成功
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3 真实授权页原生回调同意：first_launch 恰上报一次，重复回调不重复上报
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3/AC4 真实 privacy-service：first_launch 与 version_update 两场景互斥且各恰一次
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3/AC4 真实 privacy-service：first_launch 与 version_update 两场景互斥且各恰一次
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"version_update","reason":"need_reconsent"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] wx.onNeedPrivacyAuthorization 触发：{"api":"chooseMedia","trigger":"api","buttonId":""}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] wx.onNeedPrivacyAuthorization 触发：{"api":"chooseMedia","trigger":"api","buttonId":""}
+
+ ✓ tests/e2e/platform-sim.test.ts (5 tests) 64ms
 
  Test Files  1 passed (1)
-      Tests  6 passed (6)
-   Start at  00:10:03
-   Duration  369ms (tests 84%, transform 8%, import 7%, worker 1%)
+      Tests  5 passed (5)
+   Start at  02:05:23
+   Duration  313ms (tests 55%, transform 21%, import 19%, worker 4%)
+
+stderr | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+[privacy] 页面卸载未作答，按拒绝结算（fail-closed）：page-unload
 EXIT=0
+
+determinism: 第二遍 与第一遍逐字节一致
+run2 Test Files 1 passed (1) / Tests 5 passed (5) EXIT=0

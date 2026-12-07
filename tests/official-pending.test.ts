@@ -36,7 +36,7 @@ function createFakeClock() {
   };
 }
 
-describe("official 模式：官方事件只挂起，不自动结算；页面卸载只放弃挂起", () => {
+describe("official 模式：官方事件只挂起，不自动结算；页面卸载按拒绝结算（fail-closed）", () => {
   let wxMock: WxMock;
 
   beforeEach(() => {
@@ -70,22 +70,41 @@ describe("official 模式：官方事件只挂起，不自动结算；页面卸�
     expect(h.guard.hasValidConsent()).toBe(false);
   });
 
-  it("dispose()：放弃挂起的 resolve（调用 0 次、pending 清空），不伪造用户拒绝，且幂等", () => {
+  it("dispose()：仍挂起的官方 resolve 按拒绝结算恰一次，原调用拿到 fail 而不是永久 pending，且幂等", () => {
     const { h } = officialHarness();
-    wxMock.triggerNeedPrivacyAuthorization();
+    let failure = "";
+    wxMock.triggerNeedPrivacyAuthorizationForCall("chooseMedia", {
+      fail: (err) => {
+        failure = String(err && err.errMsg);
+      },
+    });
     expect(h.guard.hasPendingNativeResolve()).toBe(true);
 
     h.guard.dispose();
 
-    // 页面卸载不是用户选择：既不能 resolve(disagree)，也不能 resolve(agree)。
-    expect(wxMock.nativeResolutions).toEqual([]);
+    // fail-closed：挂起的 resolve 必须按拒绝结算一次，否则原调用会永远等不到结果。
+    expect(wxMock.nativeResolutions).toEqual([{ event: "disagree", buttonId: "page-unload" }]);
     expect(h.guard.hasPendingNativeResolve()).toBe(false);
     expect(h.bus.getState().visible).toBe(false);
+    // 原 wx 调用拿到 fail：调用方不再挂起，也没有被伪造成成功。
+    expect(failure).toBe("chooseMedia:fail privacy authorization denied");
+    expect(wxMock.officialFailures).toEqual(["chooseMedia:fail privacy authorization denied"]);
+    expect(wxMock.privacyApiCalls).toEqual([]);
+    // 绝不 resolve agree：守卫自己的放行记录里一条都没有。
+    expect(h.guard.getNativeResolutions()).toEqual([]);
     expect(getPrivacyUsage().consentPosts).toBe(0);
+    expect(h.logs).toContain("warn 页面卸载未作答，按拒绝结算（fail-closed）：page-unload");
 
     h.guard.dispose();
-    expect(wxMock.nativeResolutions).toEqual([]);
+    expect(wxMock.nativeResolutions).toHaveLength(1);
     expect(h.guard.hasPendingNativeResolve()).toBe(false);
+
+    // 再次挂起后按调用方传入的 buttonId 结算（小程序 onHide → app-hide）。
+    wxMock.triggerNeedPrivacyAuthorizationForCall("getPhoneNumber", { fail: () => undefined });
+    expect(h.guard.hasPendingNativeResolve()).toBe(true);
+    h.guard.dispose("app-hide");
+    expect(wxMock.nativeResolutions[1]).toEqual({ event: "disagree", buttonId: "app-hide" });
+    expect(h.logs).toContain("warn 页面卸载未作答，按拒绝结算（fail-closed）：app-hide");
   });
 
   it("用户点「暂不同意」：恰一次 { disagree, buttonId }，dispose 不再追加", () => {

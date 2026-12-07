@@ -121,6 +121,19 @@ export interface HookStatus {
   total: number;
 }
 
+/**
+ * 隐私守卫（本单核心机制）。
+ *
+ * 放行语义是 fail-closed：任何一处判定读不到「有效的用户同意」，都按未同意处理，
+ * 受控隐私接口（chooseMedia / getPhoneNumber / scanCode / getLocation）绝不触达原生实现。
+ *
+ * 官方事件（wx.onNeedPrivacyAuthorization）路径上，平台把 resolve 交给守卫后，
+ * 原 wx 调用要等这个 resolve 才会结束。因此守卫持有 resolve 期间必须是「可结算」的：
+ * - 用户点「同意并继续」→ resolve({ event: 'agree' }) 放行原调用；
+ * - 用户点「暂不同意」→ resolve({ event: 'disagree' }) 让原调用 fail；
+ * - 页面卸载 / 小程序 onHide → dispose() 仍按拒绝结算（同样的 disagree），
+ *   绝不把只置空当作结算，否则原调用会永久 pending；也绝不 resolve agree。
+ */
 export class PrivacyGuard {
   private readonly api: PrivacyApiClient;
   private readonly store: KeyValueStore;
@@ -522,18 +535,27 @@ export class PrivacyGuard {
   }
 
   /**
-   * 页面卸载 / 小程序 onHide 时的清理：清掉确认计时器、关闭未结算弹窗、
-   * 放弃手里挂起的官方 resolve（置空并记日志），但**不调用 resolve**。
+   * 页面卸载 / 小程序 onHide 时的清理：清掉确认计时器、关闭未结算弹窗，
+   * 并把手里挂起的官方 resolve **按拒绝结算**，然后置空。
    *
-   * 用户没有做过的选择不能由卸载代做：结算成 disagree 等于替用户拒绝，
-   * 还会让原调用拿到一个用户从未表达的结论。这里只解除引用，避免把
-   * 页面生命周期当成用户意图；重复调用幂等。
+   * fail-closed：官方 resolve 一旦挂起，平台要等到它被调用才会结束这次隐私
+   * 接口调用（chooseMedia 等）。若页面临时卸载就只置空、不结算，原调用会
+   * 永远停在 pending —— 既没成功也没失败，守卫反而把调用挂死。所以这里必须
+   * 显式回传 { event: 'disagree' }：用户没有做出同意，就按拒绝结算。
+   * 绝不 resolve agree，也绝不伪造一次用户同意；弹窗侧仍以 cancelled 关闭，
+   * 结论同样只是「没同意」。重复调用幂等（resolve 已置空后不会再结算）。
    */
   dispose(buttonId = 'page-unload'): void {
     this.clearNativeConfirmTimer();
     if (this.pendingNativeResolve) {
+      const resolve = this.pendingNativeResolve;
       this.pendingNativeResolve = null;
-      this.logger.warn('页面卸载，放弃挂起回调，不伪造用户选择：' + buttonId);
+      try {
+        resolve({ event: 'disagree', buttonId });
+      } catch (e) {
+        this.logger.warn('页面卸载按拒绝结算异常：' + String(e));
+      }
+      this.logger.warn('页面卸载未作答，按拒绝结算（fail-closed）：' + buttonId);
     }
     if (this.dialogPromise) {
       this.dialogSettled = true;

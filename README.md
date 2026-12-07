@@ -29,9 +29,10 @@ git clone --depth 1 https://github.com/liaoyuqing/clawhunt-2314-privacy-consent.
 cd clawhunt-2314-privacy-consent
 npm install
 npm test
+npm run e2e
 ```
 
-`npm test` 等价于 `vitest run`；类型检查用 `npm run typecheck`。
+`npm test` 等价于 `vitest run`；`npm run e2e` 跑平台级 E2E 并写出确定性记录；类型检查用 `npm run typecheck`。
 
 ---
 
@@ -69,12 +70,13 @@ pages/
   profile/                 我的（需授权，可撤回授权）
 services/privacy-service.ts 单例装配（mock / 真实传输层切换点）
 tests/                     vitest 单元测试（含反向对照、safety 加固与受限入口拦截用例）
-tests/e2e/                 平台级确定性 E2E（假平台按官方隐私事件语义驱动，输出 e2e-transcript.log）
+tests/e2e/                 平台级确定性 E2E（只替换 wx 全局，直接加载真实页面/组件/服务；输出 e2e-transcript.log）
 docs/checks/               实跑命令的真实输出日志
 docs/screenshots/          微信开发者工具模拟器截图与录屏
 scripts/
   copy-tdesign.mjs          把 tdesign-miniprogram 拷进 miniprogram_npm
   evidence-manifest.mjs     汇总 docs/checks 与 docs/screenshots 证据清单
+  e2e-determinism.mjs       npm run e2e：跑两遍 E2E、比对 transcript sha256、写三份 e2e 日志
   simulator-evidence/       模拟器取证脚本（AC1-AC5 与录屏取帧，生成 ac-states.log）
 docs/real-device-recording-guide.md  真机取证与复现指南（AC5 scope 前置条件、逐步复现、录制与校验方法）
 ```
@@ -104,24 +106,36 @@ npm run verify       # typecheck + test + build + evidence 全量校验
 
 用微信开发者工具「导入项目」选择本仓库根目录即可编译运行（`project.config.json` 已带 `appid` 与编译模式列表）。
 
-## 离线验证：平台级确定性 E2E
+## 离线验证：平台级确定性 E2E（直接加载真实业务代码）
 
-真机录屏只能靠人眼复核，不能逐字节重算。为了让「官方隐私事件 → 自定义弹窗 → resolve → 原调用继续/失败」这条链路在没有手机、没有开发者工具时也能确定性复算，仓库提供假平台 E2E：
+真机录屏只能靠人眼复核，不能逐字节重算。为了让「官方隐私事件 → 自定义弹窗 → resolve → 原调用继续/失败」这条链路在没有手机、没有开发者工具时也能确定性复算，仓库提供 E2E：**只替换 `wx` 全局，其余全部加载仓库里的真实业务代码**，不另写一套模拟实现：
 
 ```bash
-npm run e2e        # 等价于 vitest run tests/e2e
+npm run e2e         # = node scripts/e2e-determinism.mjs：跑两遍 vitest run tests/e2e 并写三份日志
+npm run e2e:vitest  # 只跑一遍（不写确定性记录）
 ```
 
-`tests/e2e/platform-sim.ts` 按微信官方语义造了一个平台对象：
+`tests/e2e/platform-sim.ts` 只提供平台能力，不含任何业务逻辑：
 
 - `onNeedPrivacyAuthorization(cb)` 记录小程序注册的回调；
 - 小程序调用 `chooseMedia` / `getPhoneNumber` 时，平台先查授权状态；未授权就**先**用官方双参数签名 `(resolve, event)` 调用回调，`event` 含 `api` / `trigger` / `buttonId`；
 - 只有收到 `resolve({ event: 'agree', buttonId })` 才执行原生实现；收到 `resolve({ event: 'disagree' })` 则原调用 `fail`，原生实现一次都不会执行；
-- 同一轮等待中重复触发复用同一个 `resolve`，平台不会产生第二次授权轮次。
+- 同一轮等待中重复触发复用同一个 `resolve`，平台不会产生第二次授权轮次；
+- `getStorageSync` / `setStorageSync` / `removeStorageSync`、`navigateTo` / `reLaunch`、`showToast`、`openPrivacyContract` 等平台能力按真实语义记账，供断言读取。
 
-`tests/e2e/platform-sim.test.ts` 用真实页面配置（`pages/index`、`pages/privacy/consent`、`pages/activity/publish`）驱动 AC1/AC2/AC3/AC5 的状态迁移：首启先跳授权页 → 暂不同意进受限 → 报名入口弹窗且不跳页 → 同意后跳转并上报 1 次 → 发布页 `chooseMedia` 先触发守卫。另含拒绝时原生未执行、官方事件只挂起不自动倒计时、页面卸载放弃挂起且不伪造选择、同一接口重复触发只弹一次窗。
+`tests/e2e/platform-sim.test.ts` 用假 `wx` 捕获真实 `Page()` / `Component()` 注册，再 `import` 真实模块、驱动它们真实的生命周期方法，断言取真实页面的 `data` 与真实的平台记账：
 
-每一步向 `docs/checks/e2e-transcript.log` 追加一行纯文本 `PASS <编号> <状态>`，共 18 行；不含时间戳、随机数、设备信息，重跑逐字节一致（可自行计算文件哈希对比）。因此审阅者不需要真机即可复算 official 分支的状态迁移；真机录屏仍作为真实微信客户端行为的补充证据。
+| 覆盖点 | 加载的真实模块 | 断言来源 |
+| --- | --- | --- |
+| 授权页 | `pages/privacy/consent/index`（真实 `Page()` 配置，执行 `onLoad` / `onShow`） | 页面 `data`（scene / versionUpdate / policy / changeSummary / openType）、`wx.openPrivacyContract`、`wx.reLaunch` |
+| 首页受限四入口 | `pages/index/index`（真实 `goActivityList` / `goFaq` / `goSignup` / `goPublish` / `goScan` / `goProfile`） | 未同意只弹窗且 `navigateTo=0`；同意后 `navigateTo` 到真实路由 |
+| 启动与上报 | `services/privacy-service.ts`（真实 `createPrivacyService` / `bootPrivacyService` / `currentAccessMode` / `setPrivacyService`） | `privacyMode=official`、启动决策、`mockState.consents` 里 first_launch 与 version_update 互斥且各恰 1 次 |
+| 受控接口拦截与放行 | `utils/privacy-guard.ts`（真实 `ensureConsent`）+ `pages/activity/publish/index`（真实 `onTrigger`） | 调用前先出官方事件、原生实现 0 次；同意后 1 次；`dispose()` 按拒绝结算、原调用 fail |
+| 视图绑定 | 3 个页面 + `components/privacy-dialog/privacy-dialog` 的真实 WXML | `bindtap` / `bindagreeprivacyauthorization` 等处理函数全部命中页面/组件真实方法；mustache 顶层字段全部命中真实 `data` |
+
+测试里不重写业务逻辑、不另写一套期望值：期望值来自真实模块的返回与真实平台记账。
+
+每一步向 `docs/checks/e2e-transcript.log` 追加一行纯文本 `PASS <编号> <状态>`，共 19 行；不含时间戳、随机数、设备信息。`npm run e2e` 会跑两遍并比对 transcript 的 sha256，两次一致时在 `docs/checks/e2e-determinism.log` 写 `identical=true`（当前 `run1 sha256=run2 sha256=6CD24588D5D0A713AE481B2B280E347BC40D17CCDDC8B2016E942E6D75C4582A`、`lines=19`），第一遍的完整输出留在 `docs/checks/e2e.log`。因此审阅者不需要真机即可复算 official 分支的状态迁移，也能核对页面/弹窗/守卫之间的真实接线；真机录屏仍作为真实微信客户端行为的补充证据。
 
 ## 全局隐私守卫（本单核心机制）
 
@@ -144,11 +158,15 @@ npm run e2e        # 等价于 vitest run tests/e2e
 - 幂等：改写后的函数带 `__privacyGuardHooked__` 标记，重复 install 不会二次包装。
 - fail-closed：每次放行判定都现读 `hasValidConsent()`，读取异常一律按「未同意」处理；等待授权期间状态被撤销也不会放行。
 - official 模式只挂起、不倒计时：官方事件到达后守卫把平台给的 `resolve` 挂起，等用户在模态弹窗里选
-  「同意并继续」或「暂不同意」；不注册超时定时器，也不会静默替用户拒绝。
-- 页面卸载清理：`guard.dispose(buttonId = 'page-unload')` 在页面 `onUnload` / 小程序 `onHide` 时调用，
-  清掉确认计时器、关闭未结算弹窗、放弃手里挂起的 `resolve`（置空并记日志），**不调用 resolve**。
-  页面卸载不是用户选择：既不会替用户 `disagree`，也不会替他 `agree`，原调用保持未结算；重复调用幂等。
-  只有用户真点「暂不同意」或撤销同意，才由 `rejectNativeAuthorization` 结束等待。
+  「同意并继续」或「暂不同意」；不注册超时定时器，也不会静默替用户拒绝（唯一例外是页面卸载：
+  见下一条「页面卸载清理（fail-closed）」，那条是**按拒绝结算**，语义上等价于用户放弃，绝不冒充同意）。
+- 页面卸载清理（fail-closed）：`guard.dispose(buttonId = 'page-unload')` 在页面 `onUnload` / 小程序 `onHide` 时调用，
+  清掉确认计时器、关闭未结算弹窗；如果手里还挂着一个官方 `resolve`，就**按拒绝结算**——
+  `resolve({ event: 'disagree', buttonId })`（用 `try/catch` 包住，抛错只记日志）之后再置空，
+  日志固定写成「页面卸载未作答，按拒绝结算（fail-closed）：<buttonId>」。
+  这样原来的受控接口调用会立刻收到 `fail`（例如 `chooseMedia:fail privacy authorization denied`），不会永远挂起。
+  但它**绝不**替用户 `agree`：弹窗侧只以 `cancelled` 关闭，不伪造用户同意；重复调用幂等，第二次不会重复结算。
+  除此之外，只有用户真点「暂不同意」或撤销同意，才由 `rejectNativeAuthorization` 结束等待。
 - 兼容入口：`guard.runGuarded(apiName, invoke)` 保留给不方便走全局接口的调用点，但不再是唯一防线。
 - 弹窗同意按钮的 `open-type` 是双条件绑定：`nativeAgreeSupported`（`wx.canIUse('button.open-type.agreePrivacyAuthorization')`）
   为真 **且** `wx.getPrivacySetting` 返回 `needAuthorization === true` 时才渲染 `agreePrivacyAuthorization`。
@@ -206,13 +224,15 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（18 个测试文件 / 86 个用例全绿，退出码 0）；
-- `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（18 行 PASS，`npm run e2e` 复算，重跑逐字节一致）；
+- `docs/checks/vitest.log`：单元测试实跑输出（18 个测试文件 / 85 个用例全绿，退出码 0）；
+- `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（19 行 PASS，`npm run e2e` 复算，跑两遍逐字节一致）；
+- `docs/checks/e2e-determinism.log` / `docs/checks/e2e.log`：两遍 transcript 的 sha256（`identical=true`）与第一遍完整输出；
+- `tests/e2e/platform-sim.test.ts`：只替换 `wx` 全局，直接加载真实授权页 / 首页 / 发布页 / 弹窗组件 / `services/privacy-service.ts` / `utils/privacy-guard.ts` 的平台级 E2E（5 个用例）；
 - `tests/restricted-entry.test.ts`：受限模式下首页四个需授权入口先弹窗不跳转、报名页取手机号失败有可见提示的用例；
 - `tests/restricted-flow.test.ts`：AC2 完整流程的离线用例 6 条（暂不同意 → 受限浏览放行 → 入口弹窗不跳转 → 同意后继续 → 受控接口 0 次/上报恰好 1 次 → 拒绝后可再次触发授权）；
 - `tests/home-blocked.test.ts`：首页安全用例（启动确认前不渲染、未同意时受限且全程不调用隐私接口、公开内容照常加载、已同意恢复 normal）；
 - `tests/official-callback-contract.test.ts`：official 回调契约用例（官方双参数签名、只回传 { event, buttonId }、从不返回 Promise）；
-- `tests/official-pending.test.ts`：official 模式事件只挂起（推进 10 秒不 resolve）、`dispose()` 放弃挂起（resolve 0 次、pending 清空、不伪造选择）、用户点「暂不同意」恰一次 disagree、已同意时 `ensureConsent` 直接放行的用例；
+- `tests/official-pending.test.ts`：official 模式事件只挂起（推进 10 秒不 resolve）、`dispose()` 遇到仍挂起的官方 `resolve` 时按拒绝结算（恰 1 次 `{ event: 'disagree', buttonId }`、原调用收到 fail、从不 agree、pending 清空、重复 dispose 幂等）、用户点「暂不同意」恰一次 disagree、已同意时 `ensureConsent` 直接放行的用例；
 - `tests/agree-double-channel.test.ts`：`dialogOpenType` 双条件判定（能力 / needAuthorization / fail / throw）、只点按钮、只收原生回调、双通道同时到达三种情况下只结算并上报一次的用例；
 - `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
 - `docs/checks/build.log`：TDesign 组件构建实跑输出（`node scripts/copy-tdesign.mjs`，退出码 0）；
