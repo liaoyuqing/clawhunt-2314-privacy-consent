@@ -18,8 +18,8 @@
     },
     {
       "path": "docs/checks/consent-page-offline.log",
-      "bytes": 323,
-      "lines": 14
+      "bytes": 324,
+      "lines": 15
     },
     {
       "path": "docs/checks/e2e-determinism.log",
@@ -28,13 +28,18 @@
     },
     {
       "path": "docs/checks/e2e-transcript.log",
-      "bytes": 2226,
+      "bytes": 2211,
       "lines": 23
     },
     {
       "path": "docs/checks/e2e.log",
-      "bytes": 5290,
-      "lines": 64
+      "bytes": 4698,
+      "lines": 58
+    },
+    {
+      "path": "docs/checks/guarded-choose-media.log",
+      "bytes": 323,
+      "lines": 15
     },
     {
       "path": "docs/checks/real-device-prereq.log",
@@ -53,13 +58,13 @@
     },
     {
       "path": "docs/checks/typecheck.log",
-      "bytes": 44,
-      "lines": 4
+      "bytes": 45,
+      "lines": 5
     },
     {
       "path": "docs/checks/vitest.log",
-      "bytes": 6280,
-      "lines": 83
+      "bytes": 5755,
+      "lines": 80
     }
   ],
   "screenshots": [

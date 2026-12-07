@@ -9,6 +9,8 @@ export const PRIVACY_POLICY_SNAPSHOT_VERSION = '2026.12.01';
 
 export const PRIVACY_POLICY_SNAPSHOT: PolicySummary = {
   version: PRIVACY_POLICY_SNAPSHOT_VERSION,
+  srcVersion: 'privacy-policy-source-2026.12.01',
+  releasedAt: '2026-12-01T00:00:00+08:00',
   updatedAt: '2026-12-01',
   title: '会员空间隐私保护指引',
   summary:
@@ -36,6 +38,8 @@ export const PRIVACY_POLICY_SNAPSHOT: PolicySummary = {
 export function clonePolicySnapshot(): PolicySummary {
   return {
     version: PRIVACY_POLICY_SNAPSHOT.version,
+    srcVersion: PRIVACY_POLICY_SNAPSHOT.srcVersion,
+    releasedAt: PRIVACY_POLICY_SNAPSHOT.releasedAt,
     updatedAt: PRIVACY_POLICY_SNAPSHOT.updatedAt,
     title: PRIVACY_POLICY_SNAPSHOT.title,
     summary: PRIVACY_POLICY_SNAPSHOT.summary,

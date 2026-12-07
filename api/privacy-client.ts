@@ -24,6 +24,8 @@ export function createPrivacyApiClient(transport: PrivacyTransport): PrivacyApiC
       const changes = Array.isArray(raw.change_summary) ? raw.change_summary.map((x) => String(x)) : [];
       return {
         version: String(raw.version || ''),
+        srcVersion: String(raw.src_version || raw.srcVersion || ''),
+        releasedAt: String(raw.released_at || raw.releasedAt || ''),
         updatedAt: String(raw.updated_at || raw.updatedAt || ''),
         title: String(raw.title || '会员空间隐私保护指引'),
         summary: String(raw.summary || ''),

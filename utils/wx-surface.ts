@@ -16,6 +16,10 @@ export function wxSurface(): WxPrivacySurface {
     showToast: (opts) => api.showToast(opts),
     openPrivacyContract: (opts) => api.openPrivacyContract(opts),
   };
+  // 调用点包装（guardedChooseMedia）需要触达原生实现；只在运行环境真的提供时转发。
+  if (typeof api.chooseMedia === "function") {
+    surface.chooseMedia = (opts) => api.chooseMedia!(opts);
+  }
   if (typeof api.onNeedPrivacyAuthorization === "function") {
     surface.onNeedPrivacyAuthorization = (cb) => api.onNeedPrivacyAuthorization!(cb);
   }

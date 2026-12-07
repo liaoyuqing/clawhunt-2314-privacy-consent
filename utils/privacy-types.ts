@@ -8,6 +8,10 @@ export type GuardedApiName =
 
 export interface PolicySummary {
   version: string;
+  /** 快照来源版本（仓库内打包指引的源版本标识，不来自网络）。 */
+  srcVersion: string;
+  /** 快照发布时间（ISO 字符串；与 updatedAt 一起提示快照新鲜度）。 */
+  releasedAt: string;
   updatedAt: string;
   title: string;
   summary: string;

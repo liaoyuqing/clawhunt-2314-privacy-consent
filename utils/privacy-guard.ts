@@ -57,6 +57,26 @@ const silentLogger: GuardLogger = {
   warn: () => undefined,
 };
 
+/** wx.chooseMedia 的业务参数；守卫包装只接管回调，其余字段原样透传。 */
+export interface ChooseMediaOptions {
+  count?: number;
+  mediaType?: Array<'image' | 'video' | 'mix'>;
+  sourceType?: Array<'album' | 'camera'>;
+  maxDuration?: number;
+  camera?: 'back' | 'front';
+  success?: (res: ChooseMediaResult) => void;
+  fail?: (err: { errMsg?: string }) => void;
+  complete?: () => void;
+  /* 微信接口允许业务继续透传其它字段，守卫原样转交 */
+  [key: string]: unknown;
+}
+
+export interface ChooseMediaResult {
+  tempFiles?: Array<{ tempFilePath?: string; size?: number }>;
+  type?: string;
+  [key: string]: unknown;
+}
+
 /** 供测试注入的 wx 表面，避免单元测试依赖真实小程序运行时。 */
 export interface WxPrivacySurface {
   getPrivacySetting(opts: { success: (res: PrivacySetting) => void; fail?: (err: unknown) => void }): void;
@@ -67,6 +87,8 @@ export interface WxPrivacySurface {
   openPrivacyContract(opts?: { success?: (res: unknown) => void; fail?: (err: unknown) => void }): void;
   /** 该运行环境是否支持原生 agreePrivacyAuthorization 按钮能力 */
   canIUse?(schema: string): boolean;
+  /** 受控接口：显式包装器在调用点拦截，不依赖官方事件是否派发。 */
+  chooseMedia?(opts: ChooseMediaOptions): void;
 }
 
 export class PrivacyConsentRejectedError extends Error {
@@ -128,8 +150,8 @@ export function safeEventSummary(event: unknown): string {
     : summary;
 }
 
-/** 日志里允许出现的动态标识字符集：字母、数字、下划线、点、冒号、连字符。 */
-const SAFE_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/;
+/** 日志里允许出现的动态标识字符集：字母、数字、下划线、点、连字符（不含冒号等分隔符）。 */
+const SAFE_ID_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
 
 /**
  * 日志净化：buttonId / 页面路径等动态值只保留安全字符且长度受限，
@@ -550,6 +572,35 @@ export class PrivacyGuard {
       return false;
     }
     return true;
+  }
+
+  /**
+   * 受控 chooseMedia 的调用点包装：先走 ensureConsent，未同意则弹窗并挂起，
+   * 同意后才调用原生 chooseMedia；拒绝时抛 PrivacyConsentRejectedError，原生实现 0 次。
+   *
+   * 这是 AC5 的主路径，不依赖平台是否派发 wx.onNeedPrivacyAuthorization：
+   * 官方事件即使一直不来，包装器也能保证调用前先出现授权弹窗。
+   */
+  async guardedChooseMedia(options: ChooseMediaOptions): Promise<ChooseMediaResult> {
+    const allowed = await this.ensureConsent('chooseMedia', 'on_demand');
+    if (!allowed) {
+      throw new PrivacyConsentRejectedError('chooseMedia');
+    }
+    const wxApi = this.wxApi;
+    if (!wxApi || typeof wxApi.chooseMedia !== 'function') {
+      throw new Error('当前运行环境不支持 chooseMedia');
+    }
+    // 兜底模式由 hook 统一计数；official / none 模式在这里补记一次。
+    if (!this.isHooked('chooseMedia')) {
+      recordGuardedCall('chooseMedia');
+    }
+    return new Promise<ChooseMediaResult>((resolve, reject) => {
+      wxApi.chooseMedia!({
+        ...options,
+        success: (res) => resolve(res),
+        fail: (err) => reject(err),
+      });
+    });
   }
 
   /**

@@ -20,6 +20,8 @@ function createDeferredApi() {
   const api: PrivacyApiClient = {
     getPolicyCurrent: async () => ({
       version: "2026.12.01",
+      srcVersion: "privacy-policy-source-2026.12.01",
+      releasedAt: "2026-12-01T00:00:00+08:00",
       updatedAt: "2026-12-01T00:00:00.000Z",
       title: "会员空间隐私保护指引",
       summary: "",
@@ -157,11 +159,13 @@ describe("日志净化 safeId：动态标识只保留安全字符", () => {
 
   it("白名单字符与长度内的标识原样保留，其它一律降级 unknown", () => {
     expect(safeId("agree-privacy-authorization")).toBe("agree-privacy-authorization");
-    expect(safeId("activity_signup:A2")).toBe("activity_signup:A2");
     expect(safeId("page-unload")).toBe("page-unload");
+    expect(safeId("activity_signup:A2")).toBe("unknown");
+    expect(safeId("page:button")).toBe("unknown");
     expect(safeId("../../etc/passwd")).toBe("unknown");
     expect(safeId("x".repeat(200))).toBe("unknown");
     expect(safeId("line\nbreak")).toBe("unknown");
+    expect(safeId("nul\u0000byte")).toBe("unknown");
     expect(safeId("")).toBe("unknown");
     expect(safeId(undefined)).toBe("unknown");
   });
@@ -190,6 +194,15 @@ describe("日志净化 safeId：动态标识只保留安全字符", () => {
     third.guard.dispose("agree-privacy-authorization");
     const normalLine = third.logs.find((entry) => entry.indexOf("页面卸载未作答") >= 0) || "";
     expect(normalLine).toContain("agree-privacy-authorization");
+
+    const fourth = createOfficialGuard(createDeferredApi().api);
+    fourth.guard.install(wxMock.surface);
+    wxMock.triggerNeedPrivacyAuthorizationForCall("chooseMedia", { fail: () => undefined });
+    fourth.guard.dispose("page:button\u0000line\nbreak");
+    const hostileLine = fourth.logs.find((entry) => entry.indexOf("页面卸载未作答") >= 0) || "";
+    expect(hostileLine).toContain("unknown");
+    expect(hostileLine).not.toContain("page:button");
+    expect(/[\u0000-\u001f]/.test(hostileLine)).toBe(false);
   });
 });
 
@@ -254,4 +267,3 @@ describe("fallback 模式页面卸载：没有平台回调可结算，绝不结�
     expect(bus.getState().request?.apiName).toBe("chooseMedia");
   });
 });
-

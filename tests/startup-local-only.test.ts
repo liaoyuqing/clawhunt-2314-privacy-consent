@@ -3,7 +3,7 @@ import { clearApiCallRecords, getApiCallRecords, getCallsByUrl, PRIVACY_API } fr
 import type { PrivacyApiClient } from "../api/privacy-client";
 import { createMemoryStore, writeStoredConsent } from "../utils/consent-store";
 import { PrivacyGuard } from "../utils/privacy-guard";
-import { PRIVACY_POLICY_SNAPSHOT_VERSION } from "../utils/privacy-policy-snapshot";
+import { PRIVACY_POLICY_SNAPSHOT, PRIVACY_POLICY_SNAPSHOT_VERSION } from "../utils/privacy-policy-snapshot";
 import { getPrivacyUsage, resetPrivacyUsage } from "../utils/privacy-usage";
 import { createHarness } from "./helpers/harness";
 import { installWxMock, uninstallWxMock, type WxMock } from "./helpers/wx-mock";
@@ -49,6 +49,13 @@ describe("启动判定只读本地存储，同意前零网络", () => {
 
     expect(decision).toEqual({ action: "consent-page", scene: "version_update", reason: "need_reconsent" });
     expect(getApiCallRecords()).toEqual([]);
+  });
+
+  it("打包快照带来源版本与发布时间，授权页只读同一份快照", () => {
+    expect(PRIVACY_POLICY_SNAPSHOT.srcVersion).toBe("privacy-policy-source-2026.12.01");
+    expect(PRIVACY_POLICY_SNAPSHOT.releasedAt).toBe("2026-12-01T00:00:00+08:00");
+    expect(PRIVACY_POLICY_SNAPSHOT.releasedAt).not.toBe(PRIVACY_POLICY_SNAPSHOT.version);
+    expect(PRIVACY_POLICY_SNAPSHOT_VERSION).toBe(PRIVACY_POLICY_SNAPSHOT.version);
   });
 
   it("本地同意版本与打包快照一致时直接进首页，仍然零请求", async () => {

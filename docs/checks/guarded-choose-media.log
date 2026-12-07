@@ -1,0 +1,14 @@
+$ npx vitest run tests/guarded-choose-media.test.ts
+
+
+ RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
+
+ ✓ tests/guarded-choose-media.test.ts (2 tests) 57ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  06:20:19
+   Duration  453ms (tests 40%, transform 29%, import 26%, worker 5%)
+
+
+EXIT=0

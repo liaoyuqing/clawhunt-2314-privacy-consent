@@ -13,10 +13,10 @@ PASS AC3-01 真实授权页原生回调同意 上报=1 场景=first_launch 动�
 PASS AC3-02 原生回调重复触发 上报仍=1（页面 settled 与守卫闸门双重生效）
 PASS AC4-01 真实 privacy-service 版本更新场景 上报=1 场景=version_update 页面 versionUpdate=true
 PASS AC4-02 两场景互斥 first_launch 只报 first_launch、version_update 只报 version_update 各恰 1 次
-PASS AC5-01 受控接口 chooseMedia 调用前先触发官方事件 api=chooseMedia trigger=api
+PASS AC5-01 调用点包装 chooseMedia 先弹授权窗 平台官方事件=0 原生实现=0
 PASS AC5-02 同意前 原生实现执行=0 原调用未返回 授权弹窗=1
-PASS AC5-03 同意后 原生执行=1 原调用返回=1 个临时文件 官方事件已 resolve
-PASS AC5-04 页面卸载按拒绝结算 官方 resolve 恰 1 次 disagree 原生执行=0 原调用=fail 不挂起
+PASS AC5-03 同意后 原生执行=1 原调用返回=1 个临时文件 官方事件 resolve=agree
+PASS AC5-04 页面卸载放弃挂起 官方 resolve=0 原生执行=0 原调用明确未触达原生
 PASS AC2-06 受限模式公开内容 活动=3 FAQ=3 隐私接口=0 官方事件=0 原生执行=0
 PASS E2E-01 真实 WXML 事件绑定 18 处全部命中页面/组件真实方法
 PASS E2E-02 真实 WXML 数据引用 24 处全部命中页面/组件真实 data 字段

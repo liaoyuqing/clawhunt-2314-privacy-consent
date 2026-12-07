@@ -30,33 +30,27 @@ stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平�
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC3/AC4 真实 privacy-service：first_launch 与 version_update 两场景互斥且各恰一次
 [privacy] 同意后同步服务端状态：consented=true version=2026.12.01
 
-stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：调用点先拦截、同意后放行、页面卸载不伪造选择
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
-stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
-[privacy] wx.onNeedPrivacyAuthorization 触发：api=chooseMedia trigger=api
-
-stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：调用点先拦截、同意后放行、页面卸载不伪造选择
 [privacy] 同意后同步服务端状态：consented=true version=2026.12.01
 
-stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
-[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
-
-stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：调用点先拦截、同意后放行、页面卸载不伪造选择
 [privacy] wx.onNeedPrivacyAuthorization 触发：api=chooseMedia trigger=api
+
+stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：调用点先拦截、同意后放行、页面卸载不伪造选择
+[privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
 stdout | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC2 受限模式公开内容：真实页面与公开数据源提供 3 活动 + 3 FAQ，隐私接口/官方事件/原生执行全为 0
 [privacy] 启动拦截决策：{"action":"consent-page","scene":"first_launch","reason":"need_authorization"}
 
- ✓ tests/e2e/platform-sim.test.ts (6 tests) 177ms
+ ✓ tests/e2e/platform-sim.test.ts (6 tests) 134ms
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  05:57:08
-   Duration  470ms (tests 73%, transform 14%, import 11%, worker 2%)
-
-stderr | tests/e2e/platform-sim.test.ts > 真实页面与真实服务在假平台上的确定性 E2E > AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算
-[privacy] 页面卸载未作答，按拒绝结算（fail-closed）：page-unload
+   Start at  06:19:54
+   Duration  603ms (tests 54%, transform 24%, import 19%, worker 3%)
 EXIT=0
 
 determinism: 第二遍 与第一遍逐字节一致

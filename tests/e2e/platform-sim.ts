@@ -2,8 +2,9 @@ import type { WxPrivacySurface } from "../../utils/privacy-guard";
 
 /** 平台侧受控接口的回调：与微信 wx.chooseMedia / wx.getPhoneNumber 的成功失败回调同形。 */
 export interface PlatformSuccess {
-  tempFiles?: unknown[];
+  tempFiles?: Array<{ tempFilePath?: string; size?: number }>;
   code?: string;
+  [key: string]: unknown;
 }
 
 export interface PlatformFailure {

@@ -288,29 +288,32 @@ describe("真实页面与真实服务在假平台上的确定性 E2E", () => {
     pass("AC4-02", "两场景互斥 first_launch 只报 first_launch、version_update 只报 version_update 各恰 1 次");
   });
 
-  it("AC5 真实 publish 页 + 真实守卫：受控 API 先拦截、同意后放行、页面卸载按拒绝结算", async () => {
+  it("AC5 真实 publish 页 + 真实守卫：调用点先拦截、同意后放行、页面卸载不伪造选择", async () => {
     await bootApp();
     const page = newPage(publishConfig);
     page.onLoad();
     const pending = page.onTrigger();
     await flush();
-    expect(platform.events.length).toBe(1);
-    expect(platform.events[0]).toMatchObject({ api: "chooseMedia", trigger: "api" });
+    // 官方事件能力存在但平台一次也没派发：拦截完全由调用点包装保证。
+    expect(platform.events).toHaveLength(0);
+    expect(platform.resolutions).toHaveLength(0);
     expect(platform.natives).toEqual([]);
     expect(page.data.invoked).toBe(false);
     expect(page.data.nativeResult).toBe("");
     expect(privacyDialogBus.getState().visible).toBe(true);
-    pass("AC5-01", "受控接口 chooseMedia 调用前先触发官方事件 api=chooseMedia trigger=api");
+    pass("AC5-01", "调用点包装 chooseMedia 先弹授权窗 平台官方事件=0 原生实现=0");
     pass("AC5-02", "同意前 原生实现执行=0 原调用未返回 授权弹窗=1");
 
     page.onDialogAgree({ detail: { source: "native" } });
     await pending;
     await flush();
     expect(platform.natives).toEqual(["chooseMedia"]);
+    expect(platform.events).toHaveLength(1);
+    expect(platform.resolutions).toEqual([{ event: "agree", buttonId: "agree-privacy-authorization" }]);
     expect(page.data.result).toBe("chooseMedia 已返回 1 个临时文件");
     expect(page.data.invoked).toBe(true);
     expect(page.data.resolved).toBe(true);
-    pass("AC5-03", "同意后 原生执行=1 原调用返回=1 个临时文件 官方事件已 resolve");
+    pass("AC5-03", "同意后 原生执行=1 原调用返回=1 个临时文件 官方事件 resolve=agree");
 
     freshPlatform();
     await bootApp();
@@ -318,21 +321,22 @@ describe("真实页面与真实服务在假平台上的确定性 E2E", () => {
     unloadPage.onLoad();
     const hanging = unloadPage.onTrigger();
     await flush();
+    expect(platform.events).toHaveLength(0);
     expect(platform.resolutions).toEqual([]);
     expect(unloadPage.data.invoked).toBe(false);
 
     unloadPage.onUnload();
     await hanging;
     await flush();
-    expect(platform.resolutions).toEqual([{ event: "disagree", buttonId: "page-unload" }]);
+    expect(platform.events).toHaveLength(0);
+    expect(platform.resolutions).toEqual([]);
     expect(platform.natives).toEqual([]);
-    expect(unloadPage.data.nativeResult).toBe("fail");
-    expect(unloadPage.data.invoked).toBe(true);
-    expect(String(unloadPage.data.result)).toContain("privacy authorization denied");
-    expect(service.guard.hasPendingNativeResolve()).toBe(false);
+    expect(unloadPage.data.nativeResult).toBe("not-called");
+    expect(unloadPage.data.invoked).toBe(false);
+    expect(String(unloadPage.data.result)).toContain("未同意隐私授权");
     expect(service.guard.getNativeResolutions()).toEqual([]);
     expect(getPrivacyUsage().consentPosts).toBe(0);
-    pass("AC5-04", "页面卸载按拒绝结算 官方 resolve 恰 1 次 disagree 原生执行=0 原调用=fail 不挂起");
+    pass("AC5-04", "页面卸载放弃挂起 官方 resolve=0 原生执行=0 原调用明确未触达原生");
   });
 
   it("AC2 受限模式公开内容：真实页面与公开数据源提供 3 活动 + 3 FAQ，隐私接口/官方事件/原生执行全为 0", async () => {

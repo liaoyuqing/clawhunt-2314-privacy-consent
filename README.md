@@ -3,7 +3,7 @@
 订单 2314（S3-MINI-087）。微信原生小程序 + TypeScript + TDesign 组件，实现三块能力：
 
 1. **启动拦截**：首次启动 / `wx.getPrivacySetting` 返回 `needAuthorization=true` / 本地同意版本落后于打包快照（`need_reconsent`）时，首页渲染前先进授权页；启动判定只读本地存储，同意前不发任何 HTTP 请求；
-2. **全局隐私守卫**：注册 `wx.onNeedPrivacyAuthorization`，任意页面调用 `getPhoneNumber` / `chooseMedia` / `scanCode` / `getLocation` 前先弹自定义授权弹窗，同意后原调用继续，拒绝则 reject + toast；
+2. **全局隐私守卫**：注册 `wx.onNeedPrivacyAuthorization` 作为跨页面兜底；发布页的 `chooseMedia` 走调用点包装 `guardedChooseMedia`，先弹自定义授权弹窗、同意后才触达原生实现，拒绝则 reject + toast；
 3. **版本更新**：本地同意版本落后于当前打包快照（`need_reconsent`）时弹「隐私指引已更新」并展示变更摘要，同意后才能使用需登录的功能（`scene=version_update`）。
 
 所有业务接口在本交付中默认走 **mock 传输层**，真实后端只需替换传输层实现即可对接（见「对接点」）。
@@ -49,7 +49,7 @@ utils/
   privacy-guard.ts         隐私守卫：启动拦截 / 弹窗决策 / 受控接口放行
   privacy-hook.ts          受控隐私接口的兜底改写（仅在无官方事件时启用；保存原生实现 → 可还原）
   privacy-startup.ts       启动决策纯函数（need_reconsent 优先）
-  privacy-policy-snapshot.ts 授权页打包快照（同意前零请求渲染的指引摘要/版本/变更点/全文）
+  privacy-policy-snapshot.ts 授权页打包快照（同意前零请求渲染的指引摘要/版本/来源版本/发布时间/变更点/全文）
   privacy-dialog-bus.ts    授权弹窗总线（guard ↔ 弹窗组件）
   restricted-routes.ts     受限模式路由表
   consent-store.ts         同意状态本地存储
@@ -138,7 +138,7 @@ npm run e2e:vitest  # 只跑一遍（不写确定性记录）
 
 测试里不重写业务逻辑、不另写一套期望值：期望值来自真实模块的返回与真实平台记账。E2E 直接加载真实的 `pages/privacy/consent/index`、`pages/index/index`、`pages/activity/list/index`、`pages/faq/index`、`pages/activity/publish/index`、`components/privacy-dialog` 与 `services/privacy-service.ts` / `utils/privacy-guard.ts`，假 `wx` 只提供平台能力（官方事件通道、存储、导航、toast），不实现任何业务分支。
 
-每一步向 `docs/checks/e2e-transcript.log` 追加一行纯文本 `PASS <编号> <状态>`，共 22 行；不含时间戳、随机数、设备信息。`npm run e2e` 会跑两遍并比对 transcript 的 sha256，两次一致时在 `docs/checks/e2e-determinism.log` 写 `identical=true`（当前 `run1 sha256=run2 sha256=B84EEDEB15F42A9ED12DAB9FB22E807E2E68183BB8CEBBAE3ED1A44A76E52563`、`lines=22`），第一遍的完整输出留在 `docs/checks/e2e.log`。因此审阅者不需要真机即可复算 official 分支的状态迁移，也能核对页面/弹窗/守卫之间的真实接线；真机录屏仍作为真实微信客户端行为的补充证据。
+每一步向 `docs/checks/e2e-transcript.log` 追加一行纯文本 `PASS <编号> <状态>`，共 22 行；不含时间戳、随机数、设备信息。`npm run e2e` 会跑两遍并比对 transcript 的 sha256，两次一致时在 `docs/checks/e2e-determinism.log` 写 `identical=true`（当前 `run1 sha256=run2 sha256=24D068A2D6BBDEF054CD16D70F96796E84E75D7EC1007E91DD417ED0C3360977`、`lines=22`），第一遍的完整输出留在 `docs/checks/e2e.log`。因此审阅者不需要真机即可复算 official 分支的状态迁移，也能核对页面/弹窗/守卫之间的真实接线；真机录屏仍作为真实微信客户端行为的补充证据。
 
 ## 全局隐私守卫（本单核心机制）
 
@@ -167,7 +167,7 @@ npm run e2e:vitest  # 只跑一遍（不写确定性记录）
   清掉确认计时器、关闭未结算弹窗；如果手里还挂着一个官方 `resolve`，就**按拒绝结算**——
   `resolve({ event: 'disagree', buttonId })`（用 `try/catch` 包住，抛错只记日志）之后再置空，
   日志固定写成「页面卸载未作答，按拒绝结算（fail-closed）：<safeId(buttonId)>」；动态标识只保留
-  `[A-Za-z0-9_.:-]` 且长度 ≤64，路径穿越、换行或超长值一律记为 `unknown`，不把原始内部标识写进日志。
+  `[A-Za-z0-9_.-]` 且长度 ≤64，路径穿越、冒号拼接、换行、NUL 或超长值一律记为 `unknown`，不把原始内部标识写进日志。
   这样原来的受控接口调用会立刻收到 `fail`（例如 `chooseMedia:fail privacy authorization denied`），不会永远挂起。
   但它**绝不**替用户 `agree`：弹窗侧只以 `cancelled` 关闭，不伪造用户同意；重复调用幂等，第二次不会重复结算。
   除此之外，只有用户真点「暂不同意」或撤销同意，才由 `rejectNativeAuthorization` 结束等待。
@@ -177,6 +177,11 @@ npm run e2e:vitest  # 只跑一遍（不写确定性记录）
   这个方法就是**空操作**——兜底模式根本不存在「平台回调」可结算，绝不会把自建 Promise / 弹窗 promise 当成原生回调去结算。
   该事实由 `tests/unload-settlement.test.ts` 的「fallback 模式页面卸载」用例覆盖（平台结算 0 次、弹窗以 `cancelled` 关闭、后续调用仍重新弹窗）。
 - 兼容入口：`guard.runGuarded(apiName, invoke)` 保留给不方便走全局接口的调用点，但不再是唯一防线。
+- `chooseMedia` 的调用点包装：`guard.guardedChooseMedia(options)` 先 `ensureConsent('chooseMedia', 'on_demand')`，
+  未同意时只弹授权窗、原生实现 0 次；同意后才把原参数透传给 `wx.chooseMedia`。发布页
+  `pages/activity/publish/index.ts` 一律走这条包装，因此**不依赖平台是否派发
+  `wx.onNeedPrivacyAuthorization`**；官方事件通道仍保留为额外路径。用户拒绝时抛出
+  `PrivacyConsentRejectedError`，页面显示「未同意隐私授权，未调用原生接口」并 `invoked=false`。
 - 弹窗同意按钮的 `open-type` 是双条件绑定：`nativeAgreeSupported`（`wx.canIUse('button.open-type.agreePrivacyAuthorization')`）
   为真 **且** `wx.getPrivacySetting` 返回 `needAuthorization === true` 时才渲染 `agreePrivacyAuthorization`。
   本地已有有效同意或探测失败时为空串——此时平台不会触发 `bindagreeprivacyauthorization`，绑了就会永远等不到回调。
@@ -190,6 +195,8 @@ npm run e2e:vitest  # 只跑一遍（不写确定性记录）
   该事实由 `tests/consent-page-offline.test.ts`（授权页与全文页 `getApiCallRecords()===0`、同意后
   consents 的 `seq` 小于 policyCurrent 的 `seq`）与 `tests/e2e/platform-sim.test.ts` 的 AC1-05
   （`platform.requests.length===0`）覆盖。
+- 打包快照除 `version` / `updatedAt` 外还带 `srcVersion`（上游快照标识）与 `releasedAt`（ISO 发布时间）；
+  启动判定只比较本地同意版本与快照 `version`，本地版本落后即 `need_reconsent`，比较过程不产生网络请求。
 - 启动判定同样**只读本地**：`utils/privacy-guard.ts` 的 `boot()` 只调用 `wx.getPrivacySetting`
   并读取本地 `clawhunt_privacy_consent_v1`，与打包快照版本比较得出 `need_reconsent`，不调用
   `GET /api/mini/privacy/consents/status`。服务端同意状态只在 `submitAgreement()` 成功之后由
@@ -260,9 +267,10 @@ wx.setStorageSync("clawhunt_privacy_consent_v1", JSON.stringify({
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（23 个测试文件 / 115 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（24 个测试文件 / 118 个用例全绿，退出码 0）；
 - `docs/checks/e2e-transcript.log`：平台级确定性 E2E 的逐步文本记录（22 行 PASS，`npm run e2e` 复算，跑两遍逐字节一致）；
 - `docs/checks/consent-page-offline.log`：授权页零请求用例的实跑输出（3 个用例全绿，退出码 0）；
+- `docs/checks/guarded-choose-media.log`：调用点包装用例的实跑输出（平台不派发官方事件时先弹窗、同意后恰 1 次原生调用，2 个用例全绿，退出码 0）；
 - `docs/checks/simulator-ac1-policy.log`：微信开发者工具模拟器里读到的启动后 API 记录（总请求 0 次，`GET policy/current` 0 次，`GET consents/status` 0 次）；
 - `docs/checks/e2e-determinism.log` / `docs/checks/e2e.log`：两遍 transcript 的 sha256（`identical=true`）与第一遍完整输出；
 - `tests/e2e/platform-sim.test.ts`：只替换 `wx` 全局，直接加载真实授权页 / 首页 / 活动列表页 / FAQ 页 / 发布页 / 弹窗组件 / `services/privacy-service.ts` / `utils/privacy-guard.ts` 的平台级 E2E（6 个用例）；
@@ -274,9 +282,10 @@ wx.setStorageSync("clawhunt_privacy_consent_v1", JSON.stringify({
 - `tests/home-blocked.test.ts`：首页安全用例（启动确认前不渲染、未同意时受限且全程不调用隐私接口、公开内容照常加载、已同意恢复 normal）；
 - `tests/official-callback-contract.test.ts`：official 回调契约用例（官方双参数签名、只回传 { event, buttonId }、从不返回 Promise）；
 - `tests/official-pending.test.ts`：official 模式事件只挂起（推进 10 秒不 resolve）、`dispose()` 遇到仍挂起的官方 `resolve` 时按拒绝结算（恰 1 次 `{ event: 'disagree', buttonId }`、原调用收到 fail、从不 agree、pending 清空、重复 dispose 幂等）、用户点「暂不同意」恰一次 disagree、已同意时 `ensureConsent` 直接放行的用例；
+- `tests/guarded-choose-media.test.ts`：official 模式但平台从不派发官方事件时，发布页点「选择图片并发布」先弹授权窗、`wx.chooseMedia` 0 次；同意后恰 1 次且 `count/mediaType/sourceType` 原样透传；拒绝时 0 次并显示未调用原生接口的用例；
 - `tests/agree-double-channel.test.ts`：`dialogOpenType` 双条件判定（能力 / needAuthorization / fail / throw）、只点按钮、只收原生回调、双通道同时到达三种情况下只结算并上报一次的用例；
 - `tests/consent-page-offline.test.ts`：授权页与站内全文页同意前 `getApiCallRecords()===0`、摘要/版本/变更点来自打包快照；同意后 `consents` 上报的 `seq` 小于 `policyCurrent` 刷新的 `seq` 的顺序用例；
-- `tests/startup-local-only.test.ts`：启动判定只读本地（首启 / 旧版本 / 已同意三种启动均 0 次 transport 调用），同意后先 POST 再同步 `consents/status`，同步失败静默的用例；
+- `tests/startup-local-only.test.ts`：启动判定只读本地（首启 / 旧版本 / 已同意三种启动均 0 次 transport 调用），快照带 `srcVersion` / `releasedAt`，同意后先 POST 再同步 `consents/status`，同步失败静默的用例；
 - `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
 - `docs/checks/build.log`：TDesign 组件构建实跑输出（`node scripts/copy-tdesign.mjs`，退出码 0）；
 - `docs/checks/ac-states.log`：每条 AC 的状态项、期望值、实测值与判定（纯文本，可直接核对，字段：AC / 状态项 / 期望值 / 实测值 / 判定 / 证据文件）；

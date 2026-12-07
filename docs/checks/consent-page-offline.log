@@ -3,11 +3,12 @@ $ npx vitest run tests/consent-page-offline.test.ts
 
  RUN  v5.1.2 E:/AI接单/Clawhunt-4/delivery/work/2314/repo
 
- ✓ tests/consent-page-offline.test.ts (3 tests) 183ms
+ ✓ tests/consent-page-offline.test.ts (3 tests) 199ms
 
  Test Files  1 passed (1)
       Tests  3 passed (3)
-   Start at  05:54:05
-   Duration  484ms (tests 77%, transform 11%, import 10%, worker 2%)
+   Start at  06:20:27
+   Duration  672ms (tests 65%, transform 16%, import 15%, worker 4%)
+
 
 EXIT=0
