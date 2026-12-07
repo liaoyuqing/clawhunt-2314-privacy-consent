@@ -16,6 +16,7 @@
     </view>
     <view class="card">
       <view class="card-title">可浏览的公开内容</view>
+      <view class="status">公开活动预告：{{publicActivities.length}} 条（不涉及隐私接口）</view>
       <view class="link" bindtap="goActivityList">公开活动列表</view>
       <view class="link" bindtap="goFaq">常见问题</view>
     </view>

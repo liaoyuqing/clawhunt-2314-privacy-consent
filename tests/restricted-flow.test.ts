@@ -146,4 +146,36 @@ describe("AC2 受限模式完整流程（暂不同意 → 受限浏览 → 入�
     expect(getPrivacyUsage().consentPosts).toBe(1);
     expect(wxMock.toasts.map((t) => t.title)).not.toContain("需要同意隐私授权后使用");
   });
+
+  it("⑥ 同一入口被拒绝后可再次触发授权：弹窗重新出现，同意后才跳转与上报", async () => {
+    const home = await enterHome();
+
+    // 第一次触发：弹窗出现，点「暂不同意」关闭。
+    const first = home.goSignup();
+    await Promise.resolve();
+    expect(h.bus.getState().visible).toBe(true);
+    expect(h.bus.getState().request?.apiName).toBe("activity_signup");
+    expect(h.bus.getState().request?.scene).toBe("on_demand");
+    h.guard.onDialogReject("reject-privacy-authorization");
+    await first;
+    expect(h.bus.getState().visible).toBe(false);
+    expect(wxMock.navigations).toHaveLength(0);
+    expect(getPrivacyUsage().consentPosts).toBe(0);
+
+    // 第二次触发：必须重新弹出，而不是被上一轮结算结果吞掉。
+    const second = home.goSignup();
+    await Promise.resolve();
+    expect(h.bus.getState().visible).toBe(true);
+    expect(h.bus.getState().request?.apiName).toBe("activity_signup");
+    expect(h.bus.getState().request?.scene).toBe("on_demand");
+    expect(wxMock.navigations).toHaveLength(0);
+    expect(getPrivacyUsage().consentPosts).toBe(0);
+
+    // 第二次弹窗里同意：原意图继续，且只上报一次。
+    await h.guard.onDialogAgree("on_demand", "agree-privacy-authorization", "js");
+    await second;
+    expect(wxMock.navigations).toEqual(["/pages/activity/signup/index"]);
+    expect(getPrivacyUsage().consentPosts).toBe(1);
+    expect(wxMock.privacyApiCalls).toEqual([]);
+  });
 });

@@ -2,6 +2,7 @@ import { currentAccessMode, getPrivacyService, resolveEntryAccess, whenBooted } 
 import { countApiCalls, PRIVACY_API } from "../../api/privacy-transport";
 import { getPrivacyUsage } from "../../utils/privacy-usage";
 import { entryApiName } from "../../utils/restricted-routes";
+import { loadPublicActivities } from "../../utils/public-content";
 import type { StartupDecision } from "../../utils/privacy-types";
 
 
@@ -13,12 +14,15 @@ Page({
     guardedCalls: 0,
     consentPosts: 0,
     mode: "normal" as "normal" | "restricted",
+    publicActivities: [] as Array<{ id: string; title: string; date: string; city: string }>,
   },
   /**
    * 首页渲染前先等启动拦截结论：需要授权时先跳授权页，
    * 首页内容在 booting 为真时不渲染，保证「同意前首页不出现」。
    */
   async onLoad() {
+    // 公开内容与隐私授权互不依赖：进入首页就加载，证明被挡住的只是隐私接口而不是整页。
+    void this.loadPublicContent();
     const service = getPrivacyService();
     const decision = await whenBooted(service);
     if (decision && decision.action === "consent-page" && service.guard.requiresConsentPage()) {
@@ -47,6 +51,12 @@ Page({
       consentPosts: usage.consentPosts,
       // 模式现读守卫状态：data.mode 只是展示用，判定绝不依赖它。
       mode: currentAccessMode(service),
+    });
+  },
+  /** 异步加载公开活动预告：不读取隐私状态，也不调用任何隐私接口。 */
+  loadPublicContent(): Promise<void> {
+    return loadPublicActivities().then((list) => {
+      this.setData({ publicActivities: list });
     });
   },
   goActivityList() {

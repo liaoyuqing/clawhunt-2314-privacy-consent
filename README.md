@@ -10,6 +10,31 @@
 
 ---
 
+## 匿名验证入口
+
+本仓库为公开仓库，评审无需登录即可匿名核验：
+
+- 仓库首页：https://github.com/liaoyuqing/clawhunt-2314-privacy-consent
+- README（raw）：https://raw.githubusercontent.com/liaoyuqing/clawhunt-2314-privacy-consent/main/README.md
+- AC2 离线流程用例（raw）：https://raw.githubusercontent.com/liaoyuqing/clawhunt-2314-privacy-consent/main/tests/restricted-flow.test.ts
+- 首页安全用例（raw）：https://raw.githubusercontent.com/liaoyuqing/clawhunt-2314-privacy-consent/main/tests/home-blocked.test.ts
+- 真机取证与复现指南（raw）：https://raw.githubusercontent.com/liaoyuqing/clawhunt-2314-privacy-consent/main/docs/real-device-recording-guide.md
+
+匿名 API 可确认仓库可见性：`curl -s https://api.github.com/repos/liaoyuqing/clawhunt-2314-privacy-consent` 返回 `"private": false`（HTTP 200）。
+
+最短复现（离线可跑，不依赖真机与网络）：
+
+```bash
+git clone --depth 1 https://github.com/liaoyuqing/clawhunt-2314-privacy-consent.git
+cd clawhunt-2314-privacy-consent
+npm install
+npm test
+```
+
+`npm test` 等价于 `vitest run`；类型检查用 `npm run typecheck`。
+
+---
+
 ## 目录结构
 
 ```
@@ -27,6 +52,7 @@ utils/
   restricted-routes.ts     受限模式路由表
   consent-store.ts         同意状态本地存储
   privacy-usage.ts         运行时计数器（受控接口调用次数、同意上报次数）
+  public-content.ts        公开活动数据源（与隐私接口无关，同意前也可加载）
   wx-surface.ts            全局 wx → 守卫接口的适配层（仅转发运行环境真实存在的官方方法）
 
 tools/check-real-device-prereq.mjs 真机录屏前置条件自检（输出 docs/checks/real-device-prereq.log）
@@ -152,9 +178,10 @@ mock 传输层读取本地存储键 `clawhunt_privacy_scenario`，取值：
 
 ## 证据
 
-- `docs/checks/vitest.log`：单元测试实跑输出（15 个测试文件 / 76 个用例全绿，退出码 0）；
+- `docs/checks/vitest.log`：单元测试实跑输出（16 个测试文件 / 79 个用例全绿，退出码 0）；
 - `tests/restricted-entry.test.ts`：受限模式下首页四个需授权入口先弹窗不跳转、报名页取手机号失败有可见提示的用例；
-- `tests/restricted-flow.test.ts`：AC2 完整流程的离线用例（暂不同意 → 受限浏览放行 → 入口弹窗不跳转 → 同意后继续 → 受控接口 0 次、上报恰好 1 次）；
+- `tests/restricted-flow.test.ts`：AC2 完整流程的离线用例 6 条（暂不同意 → 受限浏览放行 → 入口弹窗不跳转 → 同意后继续 → 受控接口 0 次/上报恰好 1 次 → 拒绝后可再次触发授权）；
+- `tests/home-blocked.test.ts`：首页安全用例（启动确认前不渲染、未同意时受限且全程不调用隐私接口、公开内容照常加载、已同意恢复 normal）；
 - `tests/official-callback-contract.test.ts`：official 回调契约用例（官方双参数签名、只回传 { event, buttonId }、从不返回 Promise）；
 - `tests/official-timeout.test.ts`：official 模式 3 秒超时 fail-closed、迟到授权结果忽略、提前同意清定时器、兜底弹窗不带 open-type 的用例；
 - `docs/checks/typecheck.log`：类型检查实跑输出（`tsc --noEmit`，退出码 0）；
